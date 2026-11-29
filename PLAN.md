@@ -1,31 +1,43 @@
-# Next task: enter and leave folders
+# Next task: save a scan snapshot
 
-**Status:** Complete. Recorded under Unreleased in CHANGELOG.md.
+**Status:** Ready to start.
 
 ## Goal
 
-Explore a selected folder and return to its parent within the original scan root.
+Save the paths and sizes from one completed scan as JSON, ready for a later
+snapshot comparison.
 
 ## Scope
 
-- Enter opens the selected directory; Enter on a file or an empty list does nothing.
-- Backspace opens the parent, stopping at the original scan root.
-- Track the original root separately from the currently displayed directory.
-  Normalize the starting path to an absolute, clean path for boundary checks.
-- Reuse the existing summary function to load each destination synchronously.
-- After successful navigation, update the path, sorted entries, and total, reset
-  selection to the first row, and clear any previous navigation error.
-- If loading fails, preserve the current directory, entries, total, and selection;
-  show an error alongside the current list and keep the interface usable.
-- Update the controls hint to include Enter and Backspace.
+- Add `--save <snapshot.json> <directory>` as a command mode that saves and exits
+  without starting Bubble Tea. Without `--save`, preserve the existing interface.
+- Accept an explicit output path; require its parent directory to exist and keep
+  the snapshot outside the scan root so future scans do not count it.
+- Record the absolute, clean scan root, completion time in UTC, and each regular
+  file's path relative to the root and length in bytes.
+- Include nested files and zero-byte files. Skip symlinks, special files, and
+  directory metadata as before. Sort records by relative path ascending.
+- Finish scanning successfully before writing. A scan or save failure exits nonzero
+  with a useful error and does not print a success message.
+- Write through a temporary file beside the destination, replacing the destination
+  only once writing succeeds. Preserve any previous snapshot if scanning or writing
+  fails, and clean up temporary files on handled failures.
+- On success, print the saved snapshot path.
 
-Preserve skip rules, sorting, empty-state behavior, arrow-key selection, and quitting.
-No scrolling, background scans, caching, saved cursor history, or snapshots.
+No loading snapshots into the interface, comparisons, automatic baseline selection,
+progress, cancellation, or directory records in this task.
+
+## Data
+
+A snapshot has `root`, `scanned_at`, and `files`. Each file has `path` and `size`.
+Use an empty JSON array for `files` when the scan contains no regular files.
+Use slash-separated relative paths in JSON, such as `sub/b.txt`.
 
 ## Flow
 
-Navigation key → determine destination → load its summaries → replace current view
-on success, or preserve it and show an error on failure.
+Parse arguments → normalize paths → validate destination → collect file records
+→ build snapshot → encode and save safely → print destination.
+Keep file collection, saving, and command-line handling separate for testing.
 
 ## Ownership
 
@@ -33,21 +45,23 @@ You write the code. Codex provides guidance and reviews unless asked to implemen
 
 ## Steps
 
-1. Separate original-root and current-directory state and implement Enter/Backspace.
-2. Update the view, controls hint, and error display.
-3. Test navigation and manually walk a small fixture in the terminal.
+1. Define the snapshot data and collect relative paths and sizes recursively.
+2. Add JSON saving and wire the `--save` command mode.
+3. Test collection and failure behavior, then verify the command on a small fixture.
 
 ## Done when
 
-- Enter on a selected folder shows only that folder's immediate entries, sorted
-  as before, with its path and correct total; selection resets to 0.
-- Enter works through two nested directories; Backspace returns one level at a time.
-- Backspace at the original root does nothing, including when launched with `.`.
-- Enter on a regular file or an empty list leaves the view unchanged.
-- Entering an empty folder shows the empty state and total 0; Backspace still works.
-- A failed navigation preserves the current view and selection and shows an error.
-  A later successful navigation clears that error.
-- Focused tests cover the cases above and `go test ./...` passes.
-- `go run . <fixture-directory>` supports entering, returning, selection, and quitting.
+- A root with `a.txt` (3 bytes), `sub/b.txt` (5), and `zero.txt` (0) saves exactly
+  those three relative paths and sizes in name order, with the absolute root and
+  a valid UTC completion timestamp.
+- An empty root saves `files: []`; symlinks and special files add no records.
+- An output inside the scan root is rejected before writing.
+- A missing root, file root, or unreadable descendant produces an error without
+  creating or replacing a snapshot.
+- A save failure returns an error, preserves an existing snapshot, and leaves no
+  temporary files after the error is handled.
+- Existing tests and focused snapshot tests pass with `go test ./...`.
+- `go run . --save /tmp/skyspace-snapshot.json <fixture-directory>` saves valid JSON
+  and exits; `go run . <fixture-directory>` still opens the existing interface.
 
-Stop here; scrolling and scan responsiveness are later tasks.
+Stop here; loading and comparing snapshots is the next separate task.

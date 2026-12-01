@@ -11,9 +11,9 @@ import (
 
 func (m model) View() tea.View {
 	var view strings.Builder
-	fmt.Fprintf(&view, "SkySpace\nDirectory: %s\n\n", m.nav)
+	fmt.Fprintf(&view, "%s\n%s\n\n", titleStyle.Render("SkySpace"), pathStyle.Render("Directory: "+m.nav))
 	if m.error != nil {
-		fmt.Fprintf(&view, "Error: %v\n\n", m.error)
+		fmt.Fprintf(&view, "%s\n\n", errorStyle.Render(fmt.Sprintf("Error: %v", m.error)))
 	}
 	var total int64
 	nameWidth, kindWidth, sizeWidth := 24, 6, len("Bytes")
@@ -23,8 +23,9 @@ func (m model) View() tea.View {
 		sizeWidth = max(sizeWidth, len(strconv.FormatInt(entry.size, 10)))
 	}
 	if len(m.list) > 0 {
-		fmt.Fprintf(&view, "  %s  %s  %*s\n", padColumn("Name", nameWidth), padColumn("Type", kindWidth), sizeWidth, "Bytes")
-		fmt.Fprintf(&view, "  %s\n", strings.Repeat("─", nameWidth+kindWidth+sizeWidth+4))
+		header := fmt.Sprintf("  %s  %s  %*s", padColumn("Name", nameWidth), padColumn("Type", kindWidth), sizeWidth, "Bytes")
+		fmt.Fprintln(&view, mutedStyle.Render(header))
+		fmt.Fprintln(&view, mutedStyle.Render("  "+strings.Repeat("─", nameWidth+kindWidth+sizeWidth+4)))
 	}
 	for index, entity := range m.list {
 		total += entity.size
@@ -32,24 +33,30 @@ func (m model) View() tea.View {
 		if index == m.selected {
 			marker = ">"
 		}
-		fmt.Fprintf(&view, "%s %s  %s  %*d\n", marker, padColumn(entity.entityName, nameWidth), padColumn(entity.entityType, kindWidth), sizeWidth, entity.size)
+		row := fmt.Sprintf("%s %s  %s  %*d", marker, padColumn(entity.entityName, nameWidth), padColumn(entity.entityType, kindWidth), sizeWidth, entity.size)
+		if index == m.selected {
+			row = selectedStyle.Render(row)
+		} else if entity.entityType == "folder" {
+			row = folderStyle.Render(row)
+		}
+		fmt.Fprintln(&view, row)
 	}
 	if len(m.list) == 0 {
-		view.WriteString("No files or folders to display\n")
+		fmt.Fprintln(&view, mutedStyle.Render("No files or folders to display"))
 	}
-	fmt.Fprintf(&view, "\nTotal: %d bytes\n\n", total)
+	fmt.Fprintf(&view, "\n%s\n\n", totalStyle.Render(fmt.Sprintf("Total: %d bytes", total)))
 
 	if m.state == savePrompt {
-		fmt.Fprintf(&view, "Save snapshot\nRelative paths start at: %s\n%s\n", m.outputBaseDir, m.pathInput.View())
+		fmt.Fprintf(&view, "%s\n%s\n%s\n", titleStyle.Render("Save snapshot"), mutedStyle.Render("Relative paths start at: "+m.outputBaseDir), m.pathInput.View())
 		if m.saveError != nil {
-			fmt.Fprintf(&view, "Error: %v\n", m.saveError)
+			fmt.Fprintln(&view, errorStyle.Render(fmt.Sprintf("Error: %v", m.saveError)))
 		}
-		view.WriteString("Enter save • Esc cancel • Ctrl+C quit\n")
+		fmt.Fprintln(&view, mutedStyle.Render("Enter save • Esc cancel • Ctrl+C quit"))
 	} else {
 		if m.saveStatus != "" {
-			fmt.Fprintf(&view, "%s\n\n", m.saveStatus)
+			fmt.Fprintf(&view, "%s\n\n", successStyle.Render(m.saveStatus))
 		}
-		view.WriteString("↑/↓ select • Enter open • Backspace parent • s save snapshot • q/Ctrl+C quit\n")
+		fmt.Fprintln(&view, mutedStyle.Render("↑/↓ select • Enter open • Backspace parent • s save snapshot • q/Ctrl+C quit"))
 	}
 
 	return tea.NewView(view.String())

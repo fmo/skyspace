@@ -4,6 +4,14 @@
 
 ### Added
 
+- `--save <snapshot.json> <directory>` to save a completed scan as JSON without
+  starting the terminal interface.
+- Snapshots contain the absolute root, UTC completion timestamp, and sorted
+  relative paths and byte sizes for regular files, including zero-byte files.
+- Save snapshots outside the scan root through a temporary file, preserving
+  previous snapshots on save failure and cleaning up temporary files.
+- Snapshot tests for JSON contents, empty scans, excluded symlinks, output-path
+  validation, failure preservation, and temporary-file cleanup.
 - Enter selected folders and return with Backspace, staying within the original
   scan root even when launched with a relative path.
 - Navigation errors preserve the current view and appear alongside the list;

@@ -23,7 +23,7 @@ func TestArrowKeys(t *testing.T) {
 		t.Fatalf("cant create dir: %v", err)
 	}
 
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant get the summary: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestArrowKeys(t *testing.T) {
 func TestEmptyFolder(t *testing.T) {
 	dir := t.TempDir()
 
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant get the summary: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestEnteringFoldersInTheList(t *testing.T) {
 		t.Fatalf("cant save the file: %v", err)
 	}
 
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant summirize: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestEnteringFoldersInTheList(t *testing.T) {
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := updated.(model)
 
-	want := []Result{{entityName: "b.txt", size: 3, entityType: "file"}}
+	want := []Entry{{entityName: "b.txt", size: 3, entityType: "file"}}
 
 	if !reflect.DeepEqual(want, got.list) {
 		t.Fatalf("result and list are not matching, want: %v, got: %v", want, got.list)
@@ -164,7 +164,7 @@ func TestEnteringSecondLevelFoldersInTheList(t *testing.T) {
 		t.Fatalf("cant save the file: %v", err)
 	}
 
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant summirize: %v", err)
 	}
@@ -217,7 +217,7 @@ func TestNavigation(t *testing.T) {
 		t.Fatalf("cant save the file: %v", err)
 	}
 
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant summirize: %v", err)
 	}
@@ -252,7 +252,7 @@ func TestEnterEmptyFolder(t *testing.T) {
 		t.Fatalf("cant create folders: %v", err)
 	}
 
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant summirize: %v", err)
 	}
@@ -301,7 +301,7 @@ func TestEnterOnFile(t *testing.T) {
 		t.Fatalf("cant save the file: %v", err)
 	}
 
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant summirize: %v", err)
 	}
@@ -342,7 +342,7 @@ func TestBackspace(t *testing.T) {
 		t.Fatalf("cant create a.txt: %v", err)
 	}
 
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant summirize: %v", err)
 	}
@@ -381,7 +381,7 @@ func TestNavigationRoundTrip(t *testing.T) {
 	if err := save(filepath.Join(child, "file.txt"), 5); err != nil {
 		t.Fatal(err)
 	}
-	entries, err := Summarize(root)
+	entries, err := SummarizeDirectory(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func TestNavigationFailureAndRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			m := model{mainDir: root, nav: root, selected: 1,
-				list: []Result{{entityName: "file.txt", entityType: "file", size: 9},
+				list: []Entry{{entityName: "file.txt", entityType: "file", size: 9},
 					{entityName: "child", entityType: "folder"}}}
 			missing := child
 			if key == tea.KeyBackspace {

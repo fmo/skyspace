@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -110,5 +111,28 @@ func TestFilePathShouldNotBeGiven(t *testing.T) {
 	_, err := Scan(filepath.Join(dir, "sub", "a.txt"))
 	if err == nil {
 		t.Fatalf("error should be thrown")
+	}
+}
+
+func TestScanFiles(t *testing.T) {
+	dir := t.TempDir()
+
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o700); err != nil {
+		t.Fatalf("cant create folder: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "sub", "a.txt"), bytes.Repeat([]byte{0xFF}, 100), 0o600); err != nil {
+		t.Fatalf("cant create the file: %v", err)
+	}
+
+	scanDir := filepath.Join(dir, "sub")
+
+	files, err := ScanFiles(scanDir, scanDir)
+	if err != nil {
+		t.Fatalf("cant scan files: %v", err)
+	}
+
+	if files[0].Size != 100 {
+		t.Fatalf("expected size: %d, got: %d", 100, files[0].Size)
 	}
 }

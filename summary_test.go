@@ -26,12 +26,12 @@ func TestSummary(t *testing.T) {
 		t.Fatalf("cant save the file: %v", err)
 	}
 
-	want := []Result{
+	want := []Entry{
 		{entityName: "sub", entityType: "folder", size: 5},
 		{entityName: "a.txt", entityType: "file", size: 3},
 		{entityName: "empty", entityType: "folder", size: 0},
 	}
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant get the summary: %v", err)
 	}
@@ -65,13 +65,13 @@ func TestSummarySameSize(t *testing.T) {
 		t.Fatalf("cant save the file: %v", err)
 	}
 
-	want := []Result{
+	want := []Entry{
 		{entityName: "sub", entityType: "folder", size: 5},
 		{entityName: "a.txt", entityType: "file", size: 3},
 		{entityName: "b.txt", entityType: "file", size: 3},
 		{entityName: "empty", entityType: "folder", size: 0},
 	}
-	result, err := Summarize(dir)
+	result, err := SummarizeDirectory(dir)
 	if err != nil {
 		t.Fatalf("cant get the summary: %v", err)
 	}

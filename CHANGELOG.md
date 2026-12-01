@@ -4,8 +4,14 @@
 
 ### Added
 
-- `--save <snapshot.json> <directory>` to save a completed scan as JSON without
-  starting the terminal interface.
+- Save a fresh snapshot of the original scan root from the terminal interface
+  with `s`, a Bubbles path input, Enter to save, and Esc to cancel.
+- Save success and error messages preserve the current browser state; failed
+  saves keep the destination editable for retrying.
+- Relative snapshot paths resolve against the working directory displayed in
+  the prompt. Input supports cursor editing, Unicode, and paste.
+- Tests for prompt routing, cancellation, saving from a subfolder, repeated saves,
+  state preservation, and failure recovery.
 - Snapshots contain the absolute root, UTC completion timestamp, and sorted
   relative paths and byte sizes for regular files, including zero-byte files.
 - Save snapshots outside the scan root through a temporary file, preserving
@@ -32,3 +38,8 @@
 - Report scan failures without printing a partial total.
 - Tests for nested and sibling folders, empty directories, external symlinks,
   missing paths, and a file supplied as the scan root.
+
+### Removed
+
+- Standalone `--save` command mode; launch with one directory argument and save
+  inside the terminal interface.

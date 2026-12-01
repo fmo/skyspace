@@ -1,6 +1,6 @@
 # Next task: save snapshots inside the terminal interface
 
-**Status:** Ready to start.
+**Status:** Complete. Recorded under Unreleased in CHANGELOG.md.
 
 ## Goal
 

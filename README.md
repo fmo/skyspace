@@ -19,7 +19,7 @@ interface. Saved scan comparisons are the next part of that goal.
 1. Choose a directory to scan.
 2. Explore its immediate files and folders, sorted by size, with a combined total.
 3. Enter folders or return to their parent within the original scan root.
-4. Use a separate save command to export a completed scan as JSON.
+4. Press `s` to save a fresh snapshot of the original scan root as JSON.
 
 Sizes are shown in raw bytes. Equal-size entries are ordered by name.
 Scanning finishes before the interface opens; navigating into a folder scans it
@@ -36,18 +36,26 @@ go run . /path/to/directory
 - Up/Down: select an entry.
 - Enter: open a selected folder; files do nothing.
 - Backspace: return to the parent, stopping at the original scan root.
+- `s`: open the snapshot save prompt.
 - `q` or Ctrl+C: quit.
 
-Save a snapshot and exit without opening the interface:
+To save a snapshot, press `s`, enter an output path such as
+`/tmp/skyspace-snapshot.json`, and press Enter. Esc cancels; Ctrl+C quits.
+The previous `--save` command mode has been removed; all actions use the interface.
 
-```sh
-go run . --save /tmp/skyspace-snapshot.json /path/to/directory
-```
+Relative output paths resolve against the working directory shown in the prompt,
+where you launched SkySpace. Saving always scans the entire original root, even
+while browsing a subfolder. Success shows the saved path and returns to browsing;
+failure keeps the path editable for retrying. Your browsed directory and selection
+stay unchanged.
 
 The output's parent directory must already exist, and the output must be outside
 the scan root. A successful save replaces an existing snapshot at that path;
 a failed scan or save preserves it. Temporary files are cleaned up on handled
 save failures.
+
+Saving is synchronous and may pause interaction for large scans. Each save
+collects fresh file data; it does not refresh the currently displayed browser list.
 
 Snapshots contain the absolute root, UTC completion time, and each regular file's
 relative path and size, sorted by path:

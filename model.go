@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -17,13 +19,16 @@ const (
 )
 
 type model struct {
-	state     viewState
-	pathInput textinput.Model
-	mainDir   string
-	nav       string
-	list      []Entry
-	error     error
-	selected  int
+	state         viewState
+	pathInput     textinput.Model
+	outputBaseDir string
+	saveError     error
+	saveStatus    string
+	mainDir       string
+	nav           string
+	list          []Entry
+	error         error
+	selected      int
 }
 
 func (m model) Init() tea.Cmd {
@@ -36,9 +41,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		if m.state == savePrompt && key.String() == "esc" {
-			m.state = browsing
-			m.pathInput.Blur()
-			m.pathInput = textinput.Model{}
+			m.closeSavePrompt()
+			return m, nil
+		}
+		if m.state == savePrompt && key.String() == "enter" {
+			m.submitSnapshot()
 			return m, nil
 		}
 	}
@@ -54,6 +61,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "q":
 			return m, tea.Quit
 		case "s":
+			workingDir, err := os.Getwd()
+			if err != nil {
+				m.error = fmt.Errorf("cant resolve working directory: %w", err)
+				return m, nil
+			}
+			m.outputBaseDir = workingDir
+			m.saveStatus = ""
+			m.saveError = nil
 			m.state = savePrompt
 			m.pathInput = textinput.New()
 			m.pathInput.Prompt = "Output path: "
@@ -90,6 +105,39 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m *model) closeSavePrompt() {
+	m.state = browsing
+	m.pathInput.Blur()
+	m.pathInput = textinput.Model{}
+	m.outputBaseDir = ""
+	m.saveError = nil
+}
+
+func (m *model) submitSnapshot() {
+	outputPath := m.pathInput.Value()
+	if strings.TrimSpace(outputPath) == "" {
+		m.saveError = fmt.Errorf("enter an output path")
+		return
+	}
+	if !filepath.IsAbs(outputPath) {
+		outputPath = filepath.Join(m.outputBaseDir, outputPath)
+	}
+	outputPath = filepath.Clean(outputPath)
+	files, err := CollectFiles(m.mainDir, m.mainDir)
+	if err != nil {
+		m.saveError = fmt.Errorf("cant collect snapshot: %w", err)
+		return
+	}
+	if err := saveSnapshot(outputPath, m.mainDir, snapshot{
+		Root: m.mainDir, ScannedAt: time.Now().UTC(), Files: files,
+	}); err != nil {
+		m.saveError = err
+		return
+	}
+	m.closeSavePrompt()
+	m.saveStatus = "Snapshot saved: " + outputPath
+}
+
 // navigate replaces the current directory only after it has been read successfully.
 func (m *model) navigate(path string) {
 	entries, err := SummarizeDirectory(path)
@@ -123,8 +171,15 @@ func (m model) View() tea.View {
 	fmt.Fprintf(&view, "Total: %d\n\n", total)
 
 	if m.state == savePrompt {
-		fmt.Fprintf(&view, "Save snapshot\n%s\nEsc cancel • Ctrl+C quit\n", m.pathInput.View())
+		fmt.Fprintf(&view, "Save snapshot\nRelative paths start at: %s\n%s\n", m.outputBaseDir, m.pathInput.View())
+		if m.saveError != nil {
+			fmt.Fprintf(&view, "Error: %v\n", m.saveError)
+		}
+		view.WriteString("Enter save • Esc cancel • Ctrl+C quit\n")
 	} else {
+		if m.saveStatus != "" {
+			fmt.Fprintf(&view, "%s\n\n", m.saveStatus)
+		}
 		view.WriteString("↑/↓ select • Enter open • Backspace parent • s save snapshot • q/Ctrl+C quit\n")
 	}
 

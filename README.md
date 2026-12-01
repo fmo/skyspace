@@ -1,30 +1,74 @@
 # SkySpace
 
-A terminal disk-space explorer that shows what occupies your storage—and what
-changed since your last scan.
+A terminal disk-space explorer built in Go with Bubble Tea. Explore directory
+sizes and save file snapshots for future comparisons.
 
-**Status:** Planning. The behavior below describes the intended first version.
+**Status:** Early development. Directory navigation and JSON snapshot saving work.
+Snapshot comparisons, scan progress, and cancellation are planned.
 
 ## Why SkySpace?
 
 Knowing that a folder uses 40 GB is helpful. Knowing that it grew by 12 GB
 since yesterday tells you where to investigate.
 
-SkySpace combines directory navigation, size summaries, and saved scan
-comparisons in one terminal interface.
+SkySpace currently provides directory navigation and size summaries in a terminal
+interface. Saved scan comparisons are the next part of that goal.
 
 ## How it works
 
 1. Choose a directory to scan.
-2. Watch progress while SkySpace measures its contents.
-3. Explore folders and files, sorted by size.
-4. Save the completed scan locally.
-5. Scan the same directory later to see what grew, shrank, appeared, or disappeared.
+2. Explore its immediate files and folders, sorted by size, with a combined total.
+3. Enter folders or return to their parent within the original scan root.
+4. Use a separate save command to export a completed scan as JSON.
 
-The first scan establishes a baseline. Each subsequent completed scan compares
-against the previous saved scan of that same directory.
+Sizes are shown in raw bytes. Equal-size entries are ordered by name.
+Scanning finishes before the interface opens; navigating into a folder scans it
+synchronously.
 
-## Example
+## Usage
+
+Run from the repository with Go installed:
+
+```sh
+go run . /path/to/directory
+```
+
+- Up/Down: select an entry.
+- Enter: open a selected folder; files do nothing.
+- Backspace: return to the parent, stopping at the original scan root.
+- `q` or Ctrl+C: quit.
+
+Save a snapshot and exit without opening the interface:
+
+```sh
+go run . --save /tmp/skyspace-snapshot.json /path/to/directory
+```
+
+The output's parent directory must already exist, and the output must be outside
+the scan root. A successful save replaces an existing snapshot at that path;
+a failed scan or save preserves it. Temporary files are cleaned up on handled
+save failures.
+
+Snapshots contain the absolute root, UTC completion time, and each regular file's
+relative path and size, sorted by path:
+
+```json
+{
+  "root": "/path/to/directory",
+  "scanned_at": "2026-12-01T12:00:00Z",
+  "files": [
+    {"path": "a.txt", "size": 3},
+    {"path": "sub/b.txt", "size": 5}
+  ]
+}
+```
+
+Empty scans save `"files": []`. Directories have no separate records, so empty
+directories are not recorded. Snapshots cannot yet be loaded or compared.
+
+Run the tests with `go test ./...`.
+
+## Planned comparison example
 
     ~/Projects                         Current      Change
 
@@ -35,10 +79,10 @@ against the previous saved scan of that same directory.
 
     Compared with: yesterday, 18:30
 
-Select a directory to explore its contents and find the files responsible
-for its growth.
+The planned comparison view will let you explore directories to find the files
+responsible for growth.
 
-## First-version scope
+## First-version target
 
 - Scan a selected directory and its descendants.
 - Display file sizes and cumulative directory sizes.
@@ -49,7 +93,7 @@ for its growth.
 - Highlight added, removed, larger, and smaller entries.
 - Reveal a selected location in the system file manager.
 
-## Comparison rules
+## Planned comparison rules
 
 - Compare entries by their path relative to the scan root.
 - Show absolute size changes, such as `+250 MB` or `-1.2 GB`.
@@ -65,7 +109,8 @@ for its growth.
 
 SkySpace reads your files and writes only its own scan snapshots.
 
-Symbolic links are listed without following their targets. Reported sizes
+Symbolic links and special files are skipped without following link targets.
+Directory metadata is excluded. Reported sizes
 represent file lengths; they may differ from physical disk usage because of
 compression, sparse files, hard links, or filesystem features.
 
@@ -104,4 +149,5 @@ All without modifying the files being inspected.
 - Start with one directory scan and size navigation. Add saved snapshots
   and comparisons afterward.
 - Keep the first version read-only toward scanned files.
-- Treat this README as a proposal, not evidence that features exist.
+- Use the status and usage sections for current behavior; comparison examples
+  and first-version targets describe planned features.

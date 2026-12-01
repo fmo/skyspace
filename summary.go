@@ -7,19 +7,19 @@ import (
 	"slices"
 )
 
-type Result struct {
+type Entry struct {
 	entityName string
 	size       int64
 	entityType string
 }
 
-func Summarize(rootDir string) ([]Result, error) {
-	entries, err := os.ReadDir(rootDir)
+func SummarizeDirectory(dir string) ([]Entry, error) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return []Result{}, err
+		return []Entry{}, err
 	}
 
-	result := make([]Result, 0, len(entries))
+	result := make([]Entry, 0, len(entries))
 	for _, entry := range entries {
 		if !entry.Type().IsRegular() && !entry.Type().IsDir() {
 			continue
@@ -27,19 +27,19 @@ func Summarize(rootDir string) ([]Result, error) {
 		if entry.Type().IsRegular() {
 			fileInfo, err := entry.Info()
 			if err != nil {
-				return []Result{}, err
+				return []Entry{}, err
 			}
-			result = append(result, Result{entityName: entry.Name(), size: fileInfo.Size(), entityType: "file"})
+			result = append(result, Entry{entityName: entry.Name(), size: fileInfo.Size(), entityType: "file"})
 			continue
 		}
-		total, err := Scan(filepath.Join(rootDir, entry.Name()))
+		total, err := Scan(filepath.Join(dir, entry.Name()))
 		if err != nil {
-			return []Result{}, err
+			return []Entry{}, err
 		}
-		result = append(result, Result{entityName: entry.Name(), size: total, entityType: "folder"})
+		result = append(result, Entry{entityName: entry.Name(), size: total, entityType: "folder"})
 	}
 
-	slices.SortFunc(result, func(x, y Result) int {
+	slices.SortFunc(result, func(x, y Entry) int {
 		if order := cmp.Compare(y.size, x.size); order != 0 {
 			return order
 		}

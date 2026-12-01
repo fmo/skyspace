@@ -11,7 +11,7 @@ import (
 type model struct {
 	mainDir  string
 	nav      string
-	list     []Result
+	list     []Entry
 	error    error
 	selected int
 }
@@ -58,7 +58,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // navigate replaces the current directory only after it has been read successfully.
 func (m *model) navigate(path string) {
-	entries, err := Summarize(path)
+	entries, err := SummarizeDirectory(path)
 	if err != nil {
 		m.error = err
 		return

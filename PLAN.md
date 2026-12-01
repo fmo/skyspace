@@ -1,6 +1,6 @@
 # Next task: save a scan snapshot
 
-**Status:** Ready to start.
+**Status:** Complete. Recorded under Unreleased in CHANGELOG.md.
 
 ## Goal
 

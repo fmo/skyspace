@@ -150,38 +150,3 @@ func (m *model) navigate(path string) {
 	m.selected = 0
 	m.error = nil
 }
-
-func (m model) View() tea.View {
-	var view strings.Builder
-	fmt.Fprintf(&view, "Directory: %s\n\n", m.nav)
-	if m.error != nil {
-		fmt.Fprintf(&view, "Error: %v\n\n", m.error)
-	}
-	var total int64
-	for index, entity := range m.list {
-		total += entity.size
-		if index == m.selected {
-			view.WriteString("> ")
-		}
-		fmt.Fprintf(&view, "%s (%d) - %s\n", entity.entityName, entity.size, entity.entityType)
-	}
-	if len(m.list) == 0 {
-		view.WriteString("No files or folders to display\n")
-	}
-	fmt.Fprintf(&view, "Total: %d\n\n", total)
-
-	if m.state == savePrompt {
-		fmt.Fprintf(&view, "Save snapshot\nRelative paths start at: %s\n%s\n", m.outputBaseDir, m.pathInput.View())
-		if m.saveError != nil {
-			fmt.Fprintf(&view, "Error: %v\n", m.saveError)
-		}
-		view.WriteString("Enter save • Esc cancel • Ctrl+C quit\n")
-	} else {
-		if m.saveStatus != "" {
-			fmt.Fprintf(&view, "%s\n\n", m.saveStatus)
-		}
-		view.WriteString("↑/↓ select • Enter open • Backspace parent • s save snapshot • q/Ctrl+C quit\n")
-	}
-
-	return tea.NewView(view.String())
-}

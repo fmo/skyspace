@@ -456,7 +456,7 @@ func TestNavigationFailureAndRecovery(t *testing.T) {
 				t.Fatalf("failed navigation changed current state: %+v", got)
 			}
 			view := got.View().Content
-			if !strings.Contains(view, "Error:") || !strings.Contains(view, "file.txt (9)") || !strings.Contains(view, m.nav) {
+			if !strings.Contains(view, "Error:") || !strings.Contains(view, "file.txt") || !strings.Contains(view, "Total: 9 bytes") || !strings.Contains(view, m.nav) {
 				t.Fatalf("error must appear alongside current view: %s", view)
 			}
 			if err := os.Mkdir(missing, 0o700); err != nil {

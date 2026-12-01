@@ -1,43 +1,41 @@
-# Next task: save a scan snapshot
+# Next task: save snapshots inside the terminal interface
 
-**Status:** Complete. Recorded under Unreleased in CHANGELOG.md.
+**Status:** Ready to start.
 
 ## Goal
 
-Save the paths and sizes from one completed scan as JSON, ready for a later
-snapshot comparison.
+Use one launch command, `go run . <directory>`, and save snapshots from inside
+the explorer: `s` → enter destination → save or cancel.
 
 ## Scope
 
-- Add `--save <snapshot.json> <directory>` as a command mode that saves and exits
-  without starting Bubble Tea. Without `--save`, preserve the existing interface.
-- Accept an explicit output path; require its parent directory to exist and keep
-  the snapshot outside the scan root so future scans do not count it.
-- Record the absolute, clean scan root, completion time in UTC, and each regular
-  file's path relative to the root and length in bytes.
-- Include nested files and zero-byte files. Skip symlinks, special files, and
-  directory metadata as before. Sort records by relative path ascending.
-- Finish scanning successfully before writing. A scan or save failure exits nonzero
-  with a useful error and does not print a success message.
-- Write through a temporary file beside the destination, replacing the destination
-  only once writing succeeds. Preserve any previous snapshot if scanning or writing
-  fails, and clean up temporary files on handled failures.
-- On success, print the saved snapshot path.
+- Remove the existing `--save` command mode. Do not add a `--snapshot` flag.
+- Press `s` while browsing to open a text input for the snapshot output path.
+- Enter submits the path; Esc cancels and returns to browsing without writing.
+- While the prompt is open, route typing and editing to the input rather than
+  browser shortcuts. Ctrl+C still quits; `q` is ordinary text in the prompt.
+- Resolve relative output paths against the process's working directory, not the
+  currently browsed folder. Show that working directory beside the prompt.
+- Reject an empty path with a useful message and keep the prompt open.
+- Save a fresh snapshot of the original scan root, even when browsing a subfolder.
+- Reuse the existing collection, destination validation, and safe-saving functions.
+- After success, close the prompt and show the saved path alongside the list.
+- After failure, keep the prompt and entered path available for correction, and
+  show the error. A later success clears it; Esc dismisses it without writing.
+- Preserve the browsed directory, entries, and selection throughout this flow.
+- Show `s save snapshot` in browsing controls and Enter/Esc controls in the prompt.
 
-No loading snapshots into the interface, comparisons, automatic baseline selection,
-progress, cancellation, or directory records in this task.
-
-## Data
-
-A snapshot has `root`, `scanned_at`, and `files`. Each file has `path` and `size`.
-Use an empty JSON array for `files` when the scan contains no regular files.
-Use slash-separated relative paths in JSON, such as `sub/b.txt`.
+Use synchronous collection and saving for this iteration. Large scans may pause
+interaction. No background work, progress, cancellation of an active save,
+automatic saving, destination history, or snapshot comparisons. Existing save
+semantics still apply: a successful save replaces a snapshot at the chosen path;
+a failed scan or save preserves it.
 
 ## Flow
 
-Parse arguments → normalize paths → validate destination → collect file records
-→ build snapshot → encode and save safely → print destination.
-Keep file collection, saving, and command-line handling separate for testing.
+Launch explorer → press `s` → edit output path → Enter validates, collects the
+original root, and saves → show outcome; Esc returns to browsing without saving.
+Keep the save operation separate from rendering so it can be tested directly.
 
 ## Ownership
 
@@ -45,23 +43,26 @@ You write the code. Codex provides guidance and reviews unless asked to implemen
 
 ## Steps
 
-1. Define the snapshot data and collect relative paths and sizes recursively.
-2. Add JSON saving and wire the `--save` command mode.
-3. Test collection and failure behavior, then verify the command on a small fixture.
+1. Simplify startup to one directory argument and add browsing/save-prompt states.
+2. Implement path input, submit/cancel, and outcome messages using existing saving.
+3. Add focused tests and verify the interaction on a small fixture.
 
 ## Done when
 
-- A root with `a.txt` (3 bytes), `sub/b.txt` (5), and `zero.txt` (0) saves exactly
-  those three relative paths and sizes in name order, with the absolute root and
-  a valid UTC completion timestamp.
-- An empty root saves `files: []`; symlinks and special files add no records.
-- An output inside the scan root is rejected before writing.
-- A missing root, file root, or unreadable descendant produces an error without
-  creating or replacing a snapshot.
-- A save failure returns an error, preserves an existing snapshot, and leaves no
-  temporary files after the error is handled.
-- Existing tests and focused snapshot tests pass with `go test ./...`.
-- `go run . --save /tmp/skyspace-snapshot.json <fixture-directory>` saves valid JSON
-  and exits; `go run . <fixture-directory>` still opens the existing interface.
+- `go run . <fixture-directory>` opens the explorer; `--save` is no longer supported.
+- `s` opens a usable path input; typing `q` or `s` edits the path without triggering
+  browsing shortcuts, and Ctrl+C still exits.
+- Esc cancels without writing or changing the current browser state.
+- Empty input shows an error; corrected input can be submitted.
+- From a nested folder, submitting a valid destination saves the entire original
+  root with relative file paths, sizes, and a fresh UTC completion timestamp.
+- Relative destinations resolve against the working directory shown in the prompt.
+- Success closes the prompt, displays the saved path, and preserves selection.
+- A failed save preserves any previous snapshot and leaves the path editable;
+  correcting it and retrying succeeds and clears the error.
+- Changing a fixture file and saving again updates the snapshot.
+- Existing scan, navigation, and snapshot tests still pass. Focused tests cover
+  prompt routing, cancellation, saving from a subfolder, and failure recovery.
+- `go test ./...` passes; manually verify saving, continued navigation, and quitting.
 
-Stop here; loading and comparing snapshots is the next separate task.
+Stop here; comparing saved snapshots is a separate task.

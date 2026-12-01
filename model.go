@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 )
 
@@ -16,12 +17,13 @@ const (
 )
 
 type model struct {
-	state    viewState
-	mainDir  string
-	nav      string
-	list     []Entry
-	error    error
-	selected int
+	state     viewState
+	pathInput textinput.Model
+	mainDir   string
+	nav       string
+	list      []Entry
+	error     error
+	selected  int
 }
 
 func (m model) Init() tea.Cmd {
@@ -29,22 +31,35 @@ func (m model) Init() tea.Cmd {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
-		if msg.String() == "ctrl+c" {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if key.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
-		if m.state == savePrompt {
-			if msg.String() == "esc" {
-				m.state = browsing
-			}
+		if m.state == savePrompt && key.String() == "esc" {
+			m.state = browsing
+			m.pathInput.Blur()
+			m.pathInput = textinput.Model{}
 			return m, nil
 		}
+	}
+	if m.state == savePrompt {
+		var cmd tea.Cmd
+		m.pathInput, cmd = m.pathInput.Update(msg)
+		return m, cmd
+	}
+
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "q":
 			return m, tea.Quit
 		case "s":
 			m.state = savePrompt
+			m.pathInput = textinput.New()
+			m.pathInput.Prompt = "Output path: "
+			m.pathInput.Placeholder = "/path/to/snapshot.json"
+			m.pathInput.SetWidth(40)
+			return m, m.pathInput.Focus()
 		case "down":
 			if m.selected < len(m.list)-1 {
 				m.selected++
@@ -108,7 +123,7 @@ func (m model) View() tea.View {
 	fmt.Fprintf(&view, "Total: %d\n\n", total)
 
 	if m.state == savePrompt {
-		view.WriteString("Save snapshot\nOutput path: \nEsc cancel • Ctrl+C quit\n")
+		fmt.Fprintf(&view, "Save snapshot\n%s\nEsc cancel • Ctrl+C quit\n", m.pathInput.View())
 	} else {
 		view.WriteString("↑/↓ select • Enter open • Backspace parent • s save snapshot • q/Ctrl+C quit\n")
 	}

@@ -480,9 +480,9 @@ func TestSavePromptState(t *testing.T) {
 		t.Fatal("s should open the save prompt")
 	}
 	for _, key := range []rune{tea.KeyUp, tea.KeyDown, tea.KeyEnter, tea.KeyBackspace, 'q', 's'} {
-		updated, cmd := got.Update(tea.KeyPressMsg{Code: key})
+		updated, _ := got.Update(tea.KeyPressMsg{Code: key})
 		got = updated.(model)
-		if cmd != nil || got.state != savePrompt || got.nav != m.nav || got.selected != m.selected || !slices.Equal(got.list, m.list) {
+		if got.state != savePrompt || got.nav != m.nav || got.selected != m.selected || !slices.Equal(got.list, m.list) {
 			t.Fatalf("key %v triggered a browser action in the prompt: %+v", key, got)
 		}
 	}
@@ -490,5 +490,76 @@ func TestSavePromptState(t *testing.T) {
 	got = updated.(model)
 	if !reflect.DeepEqual(got, m) {
 		t.Fatalf("cancel should restore browsing state: got %+v, want %+v", got, m)
+	}
+}
+
+func TestSavePromptEditing(t *testing.T) {
+	m := model{mainDir: "/root", nav: "/root/sub"}
+	opened, _ := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
+	m = opened.(model)
+	for _, step := range []struct {
+		key  tea.KeyPressMsg
+		want string
+	}{
+		{tea.KeyPressMsg{Code: tea.KeyBackspace}, ""},
+		{tea.KeyPressMsg{Text: "/tmp/"}, "/tmp/"},
+		{tea.KeyPressMsg{Code: 'q', Text: "q"}, "/tmp/q"},
+		{tea.KeyPressMsg{Code: 's', Text: "s"}, "/tmp/qs"},
+		{tea.KeyPressMsg{Code: 'ş', Text: "ş"}, "/tmp/qsş"},
+		{tea.KeyPressMsg{Code: tea.KeyBackspace}, "/tmp/qs"},
+		{tea.KeyPressMsg{Text: " scan.json"}, "/tmp/qs scan.json"},
+		{tea.KeyPressMsg{Code: tea.KeyDown}, "/tmp/qs scan.json"},
+	} {
+		updated, _ := m.Update(step.key)
+		m = updated.(model)
+		if m.state != savePrompt || m.pathInput.Value() != step.want || m.nav != "/root/sub" {
+			t.Fatalf("key %+v: got path %q, want %q; model: %+v", step.key, m.pathInput.Value(), step.want, m)
+		}
+		if !strings.Contains(m.View().Content, "Output path:") {
+			t.Fatal("prompt does not display the entered path")
+		}
+	}
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	got := updated.(model)
+	if got.state != browsing || got.pathInput.Value() != "" || got.nav != m.nav {
+		t.Fatalf("cancel did not clear input and preserve directory: %+v", got)
+	}
+}
+
+func TestSavePromptCtrlC(t *testing.T) {
+	opened, _ := (model{}).Update(tea.KeyPressMsg{Code: 's', Text: "s"})
+	m := opened.(model)
+	m.pathInput.SetValue("/tmp/snapshot.json")
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	if cmd == nil {
+		t.Fatal("Ctrl+C should request quitting while editing")
+	}
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatal("Ctrl+C should return the quit command")
+	}
+	if !reflect.DeepEqual(updated.(model), m) {
+		t.Fatal("Ctrl+C should not edit the output path")
+	}
+}
+
+func TestSavePromptPasteAndCursorEditing(t *testing.T) {
+	opened, focus := (model{}).Update(tea.KeyPressMsg{Code: 's', Text: "s"})
+	m := opened.(model)
+	if focus == nil || !m.pathInput.Focused() {
+		t.Fatal("opening the prompt should focus its text input")
+	}
+	if !strings.Contains(m.View().Content, "path/to/snapshot.json") {
+		t.Fatal("empty prompt should display the placeholder path")
+	}
+	updated, _ := m.Update(tea.PasteMsg{Content: "/tmp/a.json"})
+	m = updated.(model)
+	for range len(".json") {
+		updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyLeft})
+		m = updated.(model)
+	}
+	updated, _ = m.Update(tea.KeyPressMsg{Code: 'b', Text: "b"})
+	m = updated.(model)
+	if got := m.pathInput.Value(); got != "/tmp/ab.json" {
+		t.Fatalf("paste and editing at cursor: got %q, want /tmp/ab.json", got)
 	}
 }

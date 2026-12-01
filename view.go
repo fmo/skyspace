@@ -47,11 +47,7 @@ func (m model) View() tea.View {
 	fmt.Fprintf(&view, "\n%s\n\n", totalStyle.Render(fmt.Sprintf("Total: %d bytes", total)))
 
 	if m.state == savePrompt {
-		fmt.Fprintf(&view, "%s\n%s\n%s\n", titleStyle.Render("Save snapshot"), mutedStyle.Render("Relative paths start at: "+m.outputBaseDir), m.pathInput.View())
-		if m.saveError != nil {
-			fmt.Fprintln(&view, errorStyle.Render(fmt.Sprintf("Error: %v", m.saveError)))
-		}
-		fmt.Fprintln(&view, mutedStyle.Render("Enter save • Esc cancel • Ctrl+C quit"))
+		fmt.Fprintln(&view, m.savePromptView())
 	} else {
 		if m.saveStatus != "" {
 			fmt.Fprintf(&view, "%s\n\n", successStyle.Render(m.saveStatus))
@@ -60,6 +56,21 @@ func (m model) View() tea.View {
 	}
 
 	return tea.NewView(view.String())
+}
+
+func (m model) savePromptView() string {
+	var panel strings.Builder
+	fmt.Fprintf(&panel, "%s\n\n", titleStyle.Render("Save snapshot"))
+	fmt.Fprintln(&panel, "Save all files under the original scan root.")
+	fmt.Fprintf(&panel, "%s\n%s\n\n", mutedStyle.Render("Relative paths start at:"), m.outputBaseDir)
+	fmt.Fprintln(&panel, m.pathInput.View())
+	if m.saveError != nil {
+		fmt.Fprintf(&panel, "\n%s\n", errorStyle.Render(fmt.Sprintf("Error: %v", m.saveError)))
+	}
+	fmt.Fprintf(&panel, "\n%s", mutedStyle.Render("Enter save • Esc cancel • Ctrl+C quit"))
+	// Keep the input and base directory intact; terminal-size handling is separate.
+	width := max(64, lipgloss.Width(m.outputBaseDir)+6)
+	return savePanelStyle.Width(width).Render(panel.String())
 }
 
 // padColumn uses terminal display width so Unicode names align with other rows.

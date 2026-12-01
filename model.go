@@ -74,6 +74,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.pathInput.Prompt = "Output path: "
 			m.pathInput.Placeholder = "/path/to/snapshot.json"
 			m.pathInput.SetWidth(40)
+			inputStyles := m.pathInput.Styles()
+			inputStyles.Focused.Prompt = pathStyle
+			inputStyles.Focused.Placeholder = mutedStyle
+			m.pathInput.SetStyles(inputStyles)
 			return m, m.pathInput.Focus()
 		case "down":
 			if m.selected < len(m.list)-1 {

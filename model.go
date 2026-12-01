@@ -8,7 +8,15 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
+type viewState int
+
+const (
+	browsing viewState = iota
+	savePrompt
+)
+
 type model struct {
+	state    viewState
 	mainDir  string
 	nav      string
 	list     []Entry
@@ -23,9 +31,20 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "q", "ctrl+c":
+		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
+		}
+		if m.state == savePrompt {
+			if msg.String() == "esc" {
+				m.state = browsing
+			}
+			return m, nil
+		}
+		switch msg.String() {
+		case "q":
+			return m, tea.Quit
+		case "s":
+			m.state = savePrompt
 		case "down":
 			if m.selected < len(m.list)-1 {
 				m.selected++
@@ -88,7 +107,11 @@ func (m model) View() tea.View {
 	}
 	fmt.Fprintf(&view, "Total: %d\n\n", total)
 
-	view.WriteString("↑/↓ select • Enter open • Backspace parent • q/Ctrl+C quit\n")
+	if m.state == savePrompt {
+		view.WriteString("Save snapshot\nOutput path: \nEsc cancel • Ctrl+C quit\n")
+	} else {
+		view.WriteString("↑/↓ select • Enter open • Backspace parent • s save snapshot • q/Ctrl+C quit\n")
+	}
 
 	return tea.NewView(view.String())
 }

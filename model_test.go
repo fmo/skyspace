@@ -470,3 +470,25 @@ func TestNavigationFailureAndRecovery(t *testing.T) {
 		})
 	}
 }
+
+func TestSavePromptState(t *testing.T) {
+	m := model{mainDir: "/root", nav: "/root/sub", selected: 1,
+		list: []Entry{{entityName: "a"}, {entityName: "b"}}}
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
+	got := updated.(model)
+	if got.state != savePrompt || !strings.Contains(got.View().Content, "Output path:") {
+		t.Fatal("s should open the save prompt")
+	}
+	for _, key := range []rune{tea.KeyUp, tea.KeyDown, tea.KeyEnter, tea.KeyBackspace, 'q', 's'} {
+		updated, cmd := got.Update(tea.KeyPressMsg{Code: key})
+		got = updated.(model)
+		if cmd != nil || got.state != savePrompt || got.nav != m.nav || got.selected != m.selected || !slices.Equal(got.list, m.list) {
+			t.Fatalf("key %v triggered a browser action in the prompt: %+v", key, got)
+		}
+	}
+	updated, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	got = updated.(model)
+	if !reflect.DeepEqual(got, m) {
+		t.Fatalf("cancel should restore browsing state: got %+v, want %+v", got, m)
+	}
+}

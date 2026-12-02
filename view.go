@@ -11,15 +11,15 @@ import (
 
 func (m model) View() tea.View {
 	var view strings.Builder
-	fmt.Fprintf(&view, "%s\n%s\n\n", titleStyle.Render("SkySpace"), pathStyle.Render("Directory: "+m.nav))
-	if m.error != nil {
-		fmt.Fprintf(&view, "%s\n\n", errorStyle.Render(fmt.Sprintf("Error: %v", m.error)))
+	fmt.Fprintf(&view, "%s\n%s\n\n", titleStyle.Render("SkySpace"), pathStyle.Render("Directory: "+m.currentDir))
+	if m.browseError != nil {
+		fmt.Fprintf(&view, "%s\n\n", errorStyle.Render(fmt.Sprintf("Error: %v", m.browseError)))
 	}
 	var total int64
 	nameWidth, kindWidth, sizeWidth := 24, 6, len("Bytes")
 	for _, entry := range m.list {
-		nameWidth = max(nameWidth, lipgloss.Width(entry.entityName))
-		kindWidth = max(kindWidth, lipgloss.Width(entry.entityType))
+		nameWidth = max(nameWidth, lipgloss.Width(entry.name))
+		kindWidth = max(kindWidth, lipgloss.Width(entry.kind))
 		sizeWidth = max(sizeWidth, len(strconv.FormatInt(entry.size, 10)))
 	}
 	if len(m.list) > 0 {
@@ -33,10 +33,10 @@ func (m model) View() tea.View {
 		if index == m.selected {
 			marker = ">"
 		}
-		row := fmt.Sprintf("%s %s  %s  %*d", marker, padColumn(entity.entityName, nameWidth), padColumn(entity.entityType, kindWidth), sizeWidth, entity.size)
+		row := fmt.Sprintf("%s %s  %s  %*d", marker, padColumn(entity.name, nameWidth), padColumn(entity.kind, kindWidth), sizeWidth, entity.size)
 		if index == m.selected {
 			row = selectedStyle.Render(row)
-		} else if entity.entityType == "folder" {
+		} else if entity.kind == "folder" {
 			row = folderStyle.Render(row)
 		}
 		fmt.Fprintln(&view, row)
@@ -49,8 +49,8 @@ func (m model) View() tea.View {
 	if m.state == savePrompt {
 		fmt.Fprintln(&view, m.savePromptView())
 	} else {
-		if m.saveStatus != "" {
-			fmt.Fprintf(&view, "%s\n\n", successStyle.Render(m.saveStatus))
+		if m.saveMessage != "" {
+			fmt.Fprintf(&view, "%s\n\n", successStyle.Render(m.saveMessage))
 		}
 		fmt.Fprintln(&view, mutedStyle.Render("↑/↓ select • Enter open • Backspace parent • s save snapshot • q/Ctrl+C quit"))
 	}

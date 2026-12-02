@@ -23,11 +23,11 @@ type model struct {
 	pathInput     textinput.Model
 	outputBaseDir string
 	saveError     error
-	saveStatus    string
-	mainDir       string
-	nav           string
+	saveMessage   string
+	scanRoot      string
+	currentDir    string
 	list          []Entry
-	error         error
+	browseError   error
 	selected      int
 }
 
@@ -63,11 +63,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "s":
 			workingDir, err := os.Getwd()
 			if err != nil {
-				m.error = fmt.Errorf("cant resolve working directory: %w", err)
+				m.browseError = fmt.Errorf("cant resolve working directory: %w", err)
 				return m, nil
 			}
 			m.outputBaseDir = workingDir
-			m.saveStatus = ""
+			m.saveMessage = ""
 			m.saveError = nil
 			m.state = savePrompt
 			m.pathInput = textinput.New()
@@ -84,20 +84,20 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.selected++
 			}
 		case "backspace":
-			if m.mainDir == m.nav {
+			if m.scanRoot == m.currentDir {
 				return m, nil
 			}
-			m.navigate(filepath.Dir(m.nav))
+			m.navigate(filepath.Dir(m.currentDir))
 			return m, nil
 		case "enter":
 			if len(m.list) == 0 {
 				return m, nil
 			}
 			selected := m.list[m.selected]
-			if selected.entityType != "folder" {
+			if selected.kind != "folder" {
 				return m, nil
 			}
-			m.navigate(filepath.Join(m.nav, selected.entityName))
+			m.navigate(filepath.Join(m.currentDir, selected.name))
 			return m, nil
 		case "up":
 			if m.selected > 0 {
@@ -127,30 +127,30 @@ func (m *model) submitSnapshot() {
 		outputPath = filepath.Join(m.outputBaseDir, outputPath)
 	}
 	outputPath = filepath.Clean(outputPath)
-	files, err := CollectFiles(m.mainDir, m.mainDir)
+	files, err := CollectFiles(m.scanRoot, m.scanRoot)
 	if err != nil {
 		m.saveError = fmt.Errorf("cant collect snapshot: %w", err)
 		return
 	}
-	if err := saveSnapshot(outputPath, m.mainDir, snapshot{
-		Root: m.mainDir, ScannedAt: time.Now().UTC(), Files: files,
+	if err := saveSnapshot(outputPath, m.scanRoot, snapshot{
+		Root: m.scanRoot, ScannedAt: time.Now().UTC(), Files: files,
 	}); err != nil {
 		m.saveError = err
 		return
 	}
 	m.closeSavePrompt()
-	m.saveStatus = "Snapshot saved: " + outputPath
+	m.saveMessage = "Snapshot saved: " + outputPath
 }
 
 // navigate replaces the current directory only after it has been read successfully.
 func (m *model) navigate(path string) {
 	entries, err := SummarizeDirectory(path)
 	if err != nil {
-		m.error = err
+		m.browseError = err
 		return
 	}
-	m.nav = path
+	m.currentDir = path
 	m.list = entries
 	m.selected = 0
-	m.error = nil
+	m.browseError = nil
 }

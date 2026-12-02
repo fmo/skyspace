@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -88,4 +89,57 @@ func parentExist(outputPath string) (string, error) {
 	}
 
 	return parentDir, nil
+}
+
+func getSnapshot(snapshotPath string) (*snapshot, error) {
+	contents, err := os.ReadFile(snapshotPath)
+	if err != nil {
+		return nil, fmt.Errorf("read snapshot: %w", err)
+	}
+
+	// Pointers distinguish missing/null fields from valid zero-byte files.
+	var data struct {
+		Root      *string    `json:"root"`
+		ScannedAt *time.Time `json:"scanned_at"`
+		Files     *[]struct {
+			Path *string `json:"path"`
+			Size *int64  `json:"size"`
+		} `json:"files"`
+	}
+	if err := json.Unmarshal(contents, &data); err != nil {
+		return nil, fmt.Errorf("decode snapshot: %w", err)
+	}
+	if data.Root == nil || !filepath.IsAbs(*data.Root) {
+		return nil, fmt.Errorf("snapshot root must be an absolute path")
+	}
+	if data.ScannedAt == nil || data.ScannedAt.IsZero() {
+		return nil, fmt.Errorf("snapshot must have a completion timestamp")
+	}
+	if data.Files == nil {
+		return nil, fmt.Errorf("snapshot files must be an array")
+	}
+
+	ss := snapshot{
+		Root: filepath.Clean(*data.Root), ScannedAt: *data.ScannedAt,
+		Files: make([]file, 0, len(*data.Files)),
+	}
+	seen := make(map[string]bool, len(*data.Files))
+	for index, record := range *data.Files {
+		if record.Path == nil || *record.Path == "" || *record.Path == "." ||
+			path.IsAbs(*record.Path) || filepath.IsAbs(*record.Path) ||
+			strings.Contains(*record.Path, "\\") || path.Clean(*record.Path) != *record.Path ||
+			*record.Path == ".." || strings.HasPrefix(*record.Path, "../") {
+			return nil, fmt.Errorf("snapshot file %d must have a clean relative file path", index)
+		}
+		if record.Size == nil || *record.Size < 0 {
+			return nil, fmt.Errorf("snapshot file %q must have a nonnegative byte size", *record.Path)
+		}
+		if seen[*record.Path] {
+			return nil, fmt.Errorf("duplicate snapshot path %q", *record.Path)
+		}
+		seen[*record.Path] = true
+		ss.Files = append(ss.Files, file{Path: *record.Path, Size: *record.Size})
+	}
+
+	return &ss, nil
 }

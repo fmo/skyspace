@@ -4,6 +4,16 @@
 
 ### Added
 
+- Compare a saved snapshot with a fresh scan of the original root using `c` in
+  the terminal interface, with an editable path prompt and retryable errors.
+- Validate loaded snapshot fields, timestamps, relative paths, sizes, and
+  duplicates; require the snapshot root to match the current scan root.
+- Comparison report with the saved snapshot path and timestamp, added/removed/
+  grown/shrunk files, and signed byte changes sorted by relative path.
+- Omit unchanged files, retain zero-byte additions/removals, and show an empty
+  report message when nothing changed. Esc restores the previous browser state.
+- Tests for snapshot loading, comparison rules, submission failure/retry, and
+  report controls and browser-state preservation.
 - Save a fresh snapshot of the original scan root from the terminal interface
   with `s`, a Bubbles path input, Enter to save, and Esc to cancel.
 - Save success and error messages preserve the current browser state; failed

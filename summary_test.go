@@ -27,9 +27,9 @@ func TestSummary(t *testing.T) {
 	}
 
 	want := []Entry{
-		{entityName: "sub", entityType: "folder", size: 5},
-		{entityName: "a.txt", entityType: "file", size: 3},
-		{entityName: "empty", entityType: "folder", size: 0},
+		{name: "sub", kind: "folder", size: 5},
+		{name: "a.txt", kind: "file", size: 3},
+		{name: "empty", kind: "folder", size: 0},
 	}
 	result, err := SummarizeDirectory(dir)
 	if err != nil {
@@ -66,10 +66,10 @@ func TestSummarySameSize(t *testing.T) {
 	}
 
 	want := []Entry{
-		{entityName: "sub", entityType: "folder", size: 5},
-		{entityName: "a.txt", entityType: "file", size: 3},
-		{entityName: "b.txt", entityType: "file", size: 3},
-		{entityName: "empty", entityType: "folder", size: 0},
+		{name: "sub", kind: "folder", size: 5},
+		{name: "a.txt", kind: "file", size: 3},
+		{name: "b.txt", kind: "file", size: 3},
+		{name: "empty", kind: "folder", size: 0},
 	}
 	result, err := SummarizeDirectory(dir)
 	if err != nil {

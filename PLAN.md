@@ -1,68 +1,115 @@
-# Next task: save snapshots inside the terminal interface
+# Next task: compare with a saved snapshot
 
-**Status:** Complete. Recorded under Unreleased in CHANGELOG.md.
+**Status:** Ready to start.
+**Branch:** `feat/snapshot-comparison`
 
-## Goal
+## End result
 
-Use one launch command, `go run . <directory>`, and save snapshots from inside
-the explorer: `s` → enter destination → save or cancel.
+Launch as usual: `go run . <directory>`.
 
-## Scope
+### 1. Browse
 
-- Remove the existing `--save` command mode. Do not add a `--snapshot` flag.
-- Press `s` while browsing to open a text input for the snapshot output path.
-- Enter submits the path; Esc cancels and returns to browsing without writing.
-- While the prompt is open, route typing and editing to the input rather than
-  browser shortcuts. Ctrl+C still quits; `q` is ordinary text in the prompt.
-- Resolve relative output paths against the process's working directory, not the
-  currently browsed folder. Show that working directory beside the prompt.
-- Reject an empty path with a useful message and keep the prompt open.
-- Save a fresh snapshot of the original scan root, even when browsing a subfolder.
-- Reuse the existing collection, destination validation, and safe-saving functions.
-- After success, close the prompt and show the saved path alongside the list.
-- After failure, keep the prompt and entered path available for correction, and
-  show the error. A later success clears it; Esc dismisses it without writing.
-- Preserve the browsed directory, entries, and selection throughout this flow.
-- Show `s save snapshot` in browsing controls and Enter/Esc controls in the prompt.
+```text
+SkySpace
+Directory: /Users/fmo/Projects/test
 
-Use synchronous collection and saving for this iteration. Large scans may pause
-interaction. No background work, progress, cancellation of an active save,
-automatic saving, destination history, or snapshot comparisons. Existing save
-semantics still apply: a successful save replaces a snapshot at the chosen path;
-a failed scan or save preserves it.
+  Name       Type      Bytes
+> sub        folder       12
+  a.txt      file          3
 
-## Flow
+Total: 15 bytes
 
-Launch explorer → press `s` → edit output path → Enter validates, collects the
-original root, and saves → show outcome; Esc returns to browsing without saving.
-Keep the save operation separate from rendering so it can be tested directly.
+↑/↓ select • Enter open • Backspace parent • s save • c compare • q quit
+```
 
-## Ownership
+The row cursor selects files/folders as before. Press `c` to open the comparison
+prompt; the selected folder does not determine which snapshot is used.
 
-You write the code. Codex provides guidance and reviews unless asked to implement.
+### 2. Choose a snapshot by path
 
-## Steps
+```text
+Compare snapshot
+Snapshot path: /tmp/before.json
 
-1. Simplify startup to one directory argument and add browsing/save-prompt states.
-2. Implement path input, submit/cancel, and outcome messages using existing saving.
-3. Add focused tests and verify the interaction on a small fixture.
+Relative paths start at: /Users/fmo/Projects
+Enter compare • Esc cancel • Ctrl+C quit
+```
+
+The text cursor is in the path input. There is no snapshot list or picker in this
+task. You may have several saved JSON files; enter the path of one to compare.
+Esc returns to browsing without comparing.
+
+### 3. Read the comparison
+
+Enter loads that snapshot, freshly scans the original root, and opens a report:
+
+```text
+Changes since saved snapshot
+Root: /Users/fmo/Projects/test
+Compared with: /tmp/before.json
+Saved at: 2026-12-01 12:00 UTC
+
+Status    Path              Change (bytes)
+removed   gone.txt                     -5
+added     new.txt                      +4
+grown     sub/grow.txt                 +5
+shrunk    sub/shrink.txt               -7
+added     zero.txt                      0
+
+Esc back to browsing • q/Ctrl+C quit
+```
+
+The report has no row selection in this task. Unchanged files are omitted. If
+nothing changed, show `No changes since this snapshot.` Esc returns to the same
+browsed directory and selection. Press `c` again to choose another snapshot.
+
+## Rules
+
+- Compare the saved snapshot against a fresh scan of the **original root**,
+  even when `c` is pressed inside a subfolder.
+- Require matching absolute, clean roots. A different-root snapshot is an error.
+- Match files by relative path; sort results by path ascending.
+- Added: path exists only now. Removed: path existed only before.
+  Grown/shrunk: path exists in both, but its size changed.
+- Change = current bytes minus previous bytes. Zero-byte additions/removals still
+  appear; equal-size files are unchanged. Renames count as removed plus added.
+- Comparing never modifies a snapshot or the browser's entries and selection.
+- On failure, keep the path prompt editable and show the error. Esc cancels;
+  retrying successfully clears the error. Ctrl+C quits from any state.
+- Use synchronous scanning. No new flags, scrolling, folder deltas, or background work.
+
+## Implementation: three small checkpoints
+
+1. **Load a snapshot — `snapshot.go`, `snapshot_test.go`.**
+   Read JSON into the existing snapshot format. Reject unreadable/malformed files,
+   missing required fields, invalid timestamps, negative/missing sizes, duplicate
+   paths, and absolute or escaping file paths. Accept an empty `files` array.
+   Return errors to the caller; do not log or update the UI here.
+
+2. **Compare records — new `comparison.go`, `comparison_test.go`.**
+   Define a change record: path, status, before size, after size, signed delta.
+   Write a pure function taking before/after file records. Use maps keyed by path
+   and check presence separately from size, then sort changes by path.
+   Test all four statuses, unchanged omission, zero-byte files, and empty inputs.
+
+3. **Connect the TUI — `model.go`, `view.go`, new `model_compare_test.go`.**
+   Add comparison-prompt and results states. Reuse the Bubbles input pattern from
+   saving: `c` opens, Enter submits, Esc cancels. Resolve relative input against
+   the displayed working directory. Load and check the baseline root before calling
+   `CollectFiles(m.mainDir, m.mainDir)`. Show the report above and preserve browser
+   state. In the prompt, letters are input; in results, Esc returns and q quits.
+   Keep existing saving/navigation working and add `c compare` to browsing controls.
 
 ## Done when
 
-- `go run . <fixture-directory>` opens the explorer; `--save` is no longer supported.
-- `s` opens a usable path input; typing `q` or `s` edits the path without triggering
-  browsing shortcuts, and Ctrl+C still exits.
-- Esc cancels without writing or changing the current browser state.
-- Empty input shows an error; corrected input can be submitted.
-- From a nested folder, submitting a valid destination saves the entire original
-  root with relative file paths, sizes, and a fresh UTC completion timestamp.
-- Relative destinations resolve against the working directory shown in the prompt.
-- Success closes the prompt, displays the saved path, and preserves selection.
-- A failed save preserves any previous snapshot and leaves the path editable;
-  correcting it and retrying succeeds and clears the error.
-- Changing a fixture file and saving again updates the snapshot.
-- Existing scan, navigation, and snapshot tests still pass. Focused tests cover
-  prompt routing, cancellation, saving from a subfolder, and failure recovery.
-- `go test ./...` passes; manually verify saving, continued navigation, and quitting.
+- Save a baseline, then add a 4-byte file, remove a 5-byte file, grow one by 5 bytes,
+  shrink one by 7 bytes, and add a zero-byte file. Comparing shows exactly those
+  five changes with correct signs, even when launched from a browsed subfolder.
+- Comparing an unchanged scan shows the no-changes message.
+- Tests cover bad input, root mismatch, retry, cancellation, and preserved browser
+  state. `go test ./...` and `go vet ./...` pass.
+- Manually verify the prompt, report, Esc return, saving, and quitting.
+- Update README and Unreleased changelog after the feature works.
 
-Stop here; comparing saved snapshots is a separate task.
+You write the code; Codex provides guidance and reviews unless asked to implement.
+Start with checkpoint 1; no UI changes are needed until checkpoint 3.

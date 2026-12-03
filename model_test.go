@@ -29,8 +29,8 @@ func TestArrowKeys(t *testing.T) {
 	}
 
 	m := model{
-		mainDir: dir,
-		list:    result,
+		scanRoot: dir,
+		list:     result,
 	}
 
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
@@ -74,8 +74,8 @@ func TestEmptyFolder(t *testing.T) {
 	}
 
 	m := model{
-		mainDir: dir,
-		list:    result,
+		scanRoot: dir,
+		list:     result,
 	}
 
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
@@ -118,19 +118,19 @@ func TestEnteringFoldersInTheList(t *testing.T) {
 	}
 
 	m := model{
-		mainDir: dir,
-		nav:     dir,
-		list:    result,
+		scanRoot:   dir,
+		currentDir: dir,
+		list:       result,
 	}
 
-	if m.list[m.selected].entityName != "another" {
-		t.Fatalf("sub directory should be selected, selected: %s", m.list[m.selected].entityName)
+	if m.list[m.selected].name != "another" {
+		t.Fatalf("sub directory should be selected, selected: %s", m.list[m.selected].name)
 	}
 
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := updated.(model)
 
-	want := []Entry{{entityName: "b.txt", size: 3, entityType: "file"}}
+	want := []Entry{{name: "b.txt", size: 3, kind: "file"}}
 
 	if !reflect.DeepEqual(want, got.list) {
 		t.Fatalf("result and list are not matching, want: %v, got: %v", want, got.list)
@@ -170,13 +170,13 @@ func TestEnteringSecondLevelFoldersInTheList(t *testing.T) {
 	}
 
 	m := model{
-		mainDir: dir,
-		nav:     dir,
-		list:    result,
+		scanRoot:   dir,
+		currentDir: dir,
+		list:       result,
 	}
 
-	if m.list[m.selected].entityName != "another" {
-		t.Fatalf("sub directory should be selected, selected: %s", m.list[m.selected].entityName)
+	if m.list[m.selected].name != "another" {
+		t.Fatalf("sub directory should be selected, selected: %s", m.list[m.selected].name)
 	}
 
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
@@ -185,8 +185,8 @@ func TestEnteringSecondLevelFoldersInTheList(t *testing.T) {
 	updated, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got = updated.(model)
 
-	if got.list[got.selected].entityName != "ab.txt" {
-		t.Fatalf("expected name ab, got: %s", got.list[m.selected].entityName)
+	if got.list[got.selected].name != "ab.txt" {
+		t.Fatalf("expected name ab, got: %s", got.list[m.selected].name)
 	}
 }
 
@@ -223,16 +223,16 @@ func TestNavigation(t *testing.T) {
 	}
 
 	m := model{
-		mainDir: dir,
-		nav:     dir,
-		list:    result,
+		scanRoot:   dir,
+		currentDir: dir,
+		list:       result,
 	}
 
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := updated.(model)
 
-	if got.nav != filepath.Join(dir, "another") {
-		t.Fatalf("got: %s, expected: %s", got.nav, filepath.Join(dir, "another"))
+	if got.currentDir != filepath.Join(dir, "another") {
+		t.Fatalf("got: %s, expected: %s", got.currentDir, filepath.Join(dir, "another"))
 	}
 
 	updated, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
@@ -240,8 +240,8 @@ func TestNavigation(t *testing.T) {
 
 	want := filepath.Join(dir, "another", "deep")
 
-	if got.nav != want {
-		t.Fatalf("got: %s, expected: %s", got.nav, want)
+	if got.currentDir != want {
+		t.Fatalf("got: %s, expected: %s", got.currentDir, want)
 	}
 }
 
@@ -258,9 +258,9 @@ func TestEnterEmptyFolder(t *testing.T) {
 	}
 
 	m := model{
-		mainDir: dir,
-		nav:     dir,
-		list:    result,
+		scanRoot:   dir,
+		currentDir: dir,
+		list:       result,
 	}
 
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
@@ -269,7 +269,7 @@ func TestEnterEmptyFolder(t *testing.T) {
 	updated, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got = updated.(model)
 
-	if got.nav != filepath.Join(dir, "sub") {
+	if got.currentDir != filepath.Join(dir, "sub") {
 		t.Fatalf("nav should not change")
 	}
 }
@@ -307,22 +307,22 @@ func TestEnterOnFile(t *testing.T) {
 	}
 
 	m := model{
-		mainDir: dir,
-		nav:     dir,
-		list:    result,
+		scanRoot:   dir,
+		currentDir: dir,
+		list:       result,
 	}
 
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := updated.(model)
 
-	if got.list[got.selected].entityName != "b.txt" {
-		t.Fatalf("expected: b.txt, got: %s", got.list[got.selected].entityName)
+	if got.list[got.selected].name != "b.txt" {
+		t.Fatalf("expected: b.txt, got: %s", got.list[got.selected].name)
 	}
 
 	updated, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got = updated.(model)
 
-	if got.nav != filepath.Join(dir, "another") {
+	if got.currentDir != filepath.Join(dir, "another") {
 		t.Fatalf("nav should not change")
 	}
 }
@@ -348,24 +348,24 @@ func TestBackspace(t *testing.T) {
 	}
 
 	m := model{
-		mainDir: dir,
-		nav:     dir,
-		list:    result,
+		scanRoot:   dir,
+		currentDir: dir,
+		list:       result,
 	}
 
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := updated.(model)
 
-	if got.list[got.selected].entityName != "a.txt" {
-		t.Fatalf("expected: %v, got: %v", "a.txt", got.list[got.selected].entityName)
+	if got.list[got.selected].name != "a.txt" {
+		t.Fatalf("expected: %v, got: %v", "a.txt", got.list[got.selected].name)
 	}
 
 	updated, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 
 	got = updated.(model)
 
-	if got.list[got.selected].entityName != "deep" {
-		t.Fatalf("expected: %v, got: %v", "deep", got.list[got.selected].entityName)
+	if got.list[got.selected].name != "deep" {
+		t.Fatalf("expected: %v, got: %v", "deep", got.list[got.selected].name)
 	}
 }
 
@@ -386,10 +386,10 @@ func TestNavigationRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Select the empty folder, which sorts after b, to check cursor reset.
-	m := model{mainDir: root, nav: root, list: entries, selected: 1}
+	m := model{scanRoot: root, currentDir: root, list: entries, selected: 1}
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := updated.(model)
-	if got.nav != filepath.Join(root, "a") || got.selected != 0 || len(got.list) != 0 {
+	if got.currentDir != filepath.Join(root, "a") || got.selected != 0 || len(got.list) != 0 {
 		t.Fatalf("enter empty folder: %+v", got)
 	}
 	if !strings.Contains(got.View().Content, "Total: 0") {
@@ -397,20 +397,20 @@ func TestNavigationRoundTrip(t *testing.T) {
 	}
 	updated, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 	got = updated.(model)
-	if got.nav != root || got.selected != 0 || !slices.Equal(got.list, entries) {
+	if got.currentDir != root || got.selected != 0 || !slices.Equal(got.list, entries) {
 		t.Fatalf("return from empty folder: %+v", got)
 	}
 	for _, want := range []string{filepath.Join(root, "b"), child} {
 		updated, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 		got = updated.(model)
-		if got.nav != want || got.selected != 0 || !strings.Contains(got.View().Content, "Total: 5") {
+		if got.currentDir != want || got.selected != 0 || !strings.Contains(got.View().Content, "Total: 5") {
 			t.Fatalf("enter %s: %+v", want, got)
 		}
 	}
 	for _, want := range []string{filepath.Join(root, "b"), root} {
 		updated, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 		got = updated.(model)
-		if got.nav != want || got.selected != 0 {
+		if got.currentDir != want || got.selected != 0 {
 			t.Fatalf("backspace to %s: %+v", want, got)
 		}
 	}
@@ -422,7 +422,7 @@ func TestNavigationRootBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := model{mainDir: root, nav: root}
+	m := model{scanRoot: root, currentDir: root}
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 	if got := updated.(model); !reflect.DeepEqual(got, m) {
 		t.Fatalf("backspace changed the original root: %+v", got)
@@ -437,26 +437,26 @@ func TestNavigationFailureAndRecovery(t *testing.T) {
 			if err := os.Mkdir(child, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			m := model{mainDir: root, nav: root, selected: 1,
-				list: []Entry{{entityName: "file.txt", entityType: "file", size: 9},
-					{entityName: "child", entityType: "folder"}}}
+			m := model{scanRoot: root, currentDir: root, selected: 1,
+				list: []Entry{{name: "file.txt", kind: "file", size: 9},
+					{name: "child", kind: "folder"}}}
 			missing := child
 			if key == tea.KeyBackspace {
-				m.nav = filepath.Join(child, "deep")
+				m.currentDir = filepath.Join(child, "deep")
 			}
 			if err := os.Remove(missing); err != nil {
 				t.Fatal(err)
 			}
 			updated, _ := m.Update(tea.KeyPressMsg{Code: key})
 			got := updated.(model)
-			if got.error == nil {
+			if got.browseError == nil {
 				t.Fatal("expected a navigation error")
 			}
-			if got.nav != m.nav || got.selected != m.selected || !slices.Equal(got.list, m.list) {
+			if got.currentDir != m.currentDir || got.selected != m.selected || !slices.Equal(got.list, m.list) {
 				t.Fatalf("failed navigation changed current state: %+v", got)
 			}
 			view := got.View().Content
-			if !strings.Contains(view, "Error:") || !strings.Contains(view, "file.txt") || !strings.Contains(view, "Total: 9 bytes") || !strings.Contains(view, m.nav) {
+			if !strings.Contains(view, "Error:") || !strings.Contains(view, "file.txt") || !strings.Contains(view, "Total: 9 bytes") || !strings.Contains(view, m.currentDir) {
 				t.Fatalf("error must appear alongside current view: %s", view)
 			}
 			if err := os.Mkdir(missing, 0o700); err != nil {
@@ -464,7 +464,7 @@ func TestNavigationFailureAndRecovery(t *testing.T) {
 			}
 			updated, _ = got.Update(tea.KeyPressMsg{Code: key})
 			got = updated.(model)
-			if got.error != nil || got.nav != child || got.selected != 0 || len(got.list) != 0 {
+			if got.browseError != nil || got.currentDir != child || got.selected != 0 || len(got.list) != 0 {
 				t.Fatalf("successful recovery did not replace state and clear error: %+v", got)
 			}
 		})
@@ -472,8 +472,8 @@ func TestNavigationFailureAndRecovery(t *testing.T) {
 }
 
 func TestSavePromptState(t *testing.T) {
-	m := model{mainDir: "/root", nav: "/root/sub", selected: 1,
-		list: []Entry{{entityName: "a"}, {entityName: "b"}}}
+	m := model{scanRoot: "/root", currentDir: "/root/sub", selected: 1,
+		list: []Entry{{name: "a"}, {name: "b"}}}
 	updated, _ := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
 	got := updated.(model)
 	if got.state != savePrompt || !strings.Contains(got.View().Content, "Output path:") {
@@ -482,7 +482,7 @@ func TestSavePromptState(t *testing.T) {
 	for _, key := range []rune{tea.KeyUp, tea.KeyDown, tea.KeyEnter, tea.KeyBackspace, 'q', 's'} {
 		updated, _ := got.Update(tea.KeyPressMsg{Code: key})
 		got = updated.(model)
-		if got.state != savePrompt || got.nav != m.nav || got.selected != m.selected || !slices.Equal(got.list, m.list) {
+		if got.state != savePrompt || got.currentDir != m.currentDir || got.selected != m.selected || !slices.Equal(got.list, m.list) {
 			t.Fatalf("key %v triggered a browser action in the prompt: %+v", key, got)
 		}
 	}
@@ -494,7 +494,7 @@ func TestSavePromptState(t *testing.T) {
 }
 
 func TestSavePromptEditing(t *testing.T) {
-	m := model{mainDir: "/root", nav: "/root/sub"}
+	m := model{scanRoot: "/root", currentDir: "/root/sub"}
 	opened, _ := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
 	m = opened.(model)
 	for _, step := range []struct {
@@ -512,7 +512,7 @@ func TestSavePromptEditing(t *testing.T) {
 	} {
 		updated, _ := m.Update(step.key)
 		m = updated.(model)
-		if m.state != savePrompt || m.pathInput.Value() != step.want || m.nav != "/root/sub" {
+		if m.state != savePrompt || m.pathInput.Value() != step.want || m.currentDir != "/root/sub" {
 			t.Fatalf("key %+v: got path %q, want %q; model: %+v", step.key, m.pathInput.Value(), step.want, m)
 		}
 		if !strings.Contains(m.View().Content, "Output path:") {
@@ -521,7 +521,7 @@ func TestSavePromptEditing(t *testing.T) {
 	}
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 	got := updated.(model)
-	if got.state != browsing || got.pathInput.Value() != "" || got.nav != m.nav {
+	if got.state != browsing || got.pathInput.Value() != "" || got.currentDir != m.currentDir {
 		t.Fatalf("cancel did not clear input and preserve directory: %+v", got)
 	}
 }

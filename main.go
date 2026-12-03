@@ -15,20 +15,20 @@ func main() {
 		log.Fatalf("there has to be one argument")
 	}
 
-	scanDir, err := filepath.Abs(flag.Arg(0))
+	scanRoot, err := filepath.Abs(flag.Arg(0))
 	if err != nil {
 		log.Fatalf("cant resolve directory path: %v", err)
 	}
 
-	entries, err := SummarizeDirectory(scanDir)
+	list, err := SummarizeDirectory(scanRoot)
 	if err != nil {
 		log.Fatalf("cant get the summary: %v", err)
 	}
 
 	m := model{
-		mainDir: scanDir,
-		nav:     scanDir,
-		list:    entries,
+		scanRoot:   scanRoot,
+		currentDir: scanRoot,
+		list:       list,
 	}
 
 	program := tea.NewProgram(m)

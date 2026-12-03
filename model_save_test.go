@@ -30,7 +30,7 @@ func TestSaveFromSubdirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := model{mainDir: root, nav: nested, list: entries}
+	m := model{scanRoot: root, currentDir: nested, list: entries}
 	for _, size := range []int{5, 9} {
 		if err := save(filepath.Join(nested, "inside.txt"), size); err != nil {
 			t.Fatal(err)
@@ -47,7 +47,7 @@ func TestSaveFromSubdirectory(t *testing.T) {
 		if m.state != browsing || m.saveError != nil || m.pathInput.Value() != "" {
 			t.Fatalf("successful save should close and clear the prompt: %+v", m)
 		}
-		if m.nav != nested || m.selected != 0 || !slices.Equal(m.list, entries) {
+		if m.currentDir != nested || m.selected != 0 || !slices.Equal(m.list, entries) {
 			t.Fatal("saving changed the current browser state")
 		}
 		outputPath := filepath.Join(workingDir, "saved.json")
@@ -85,8 +85,8 @@ func TestSavePromptFailureAndRetry(t *testing.T) {
 			if err := os.WriteFile(outputPath, previous, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			entries := []Entry{{entityName: "a.txt", size: 3}, {entityName: "b.txt", size: 5}}
-			original := model{mainDir: root, nav: root, list: entries, selected: 1}
+			entries := []Entry{{name: "a.txt", size: 3}, {name: "b.txt", size: 5}}
+			original := model{scanRoot: root, currentDir: root, list: entries, selected: 1}
 			opened, _ := original.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
 			m := opened.(model)
 			input := outputPath
@@ -109,7 +109,7 @@ func TestSavePromptFailureAndRetry(t *testing.T) {
 			if m.state != savePrompt || m.saveError == nil || m.pathInput.Value() != input {
 				t.Fatal("failure should keep the entered path editable and show an error")
 			}
-			if m.nav != original.nav || m.selected != original.selected || !slices.Equal(m.list, entries) {
+			if m.currentDir != original.currentDir || m.selected != original.selected || !slices.Equal(m.list, entries) {
 				t.Fatal("failure changed the browser state")
 			}
 			contents, err := os.ReadFile(outputPath)

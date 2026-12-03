@@ -1,18 +1,18 @@
 # SkySpace
 
 A terminal disk-space explorer built in Go with Bubble Tea. Explore directory
-sizes and save file snapshots for future comparisons.
+sizes, save file snapshots, and compare them with a fresh scan.
 
-**Status:** Early development. Directory navigation and JSON snapshot saving work.
-Snapshot comparisons, scan progress, and cancellation are planned.
+**Status:** Early development. Directory navigation, JSON snapshot saving, and
+file-level comparisons work. Scan progress and cancellation are planned.
 
 ## Why SkySpace?
 
 Knowing that a folder uses 40 GB is helpful. Knowing that it grew by 12 GB
 since yesterday tells you where to investigate.
 
-SkySpace currently provides directory navigation and size summaries in a terminal
-interface. Saved scan comparisons are the next part of that goal.
+SkySpace provides directory navigation, size summaries, and saved snapshot
+comparisons in a terminal interface.
 
 ## How it works
 
@@ -20,6 +20,7 @@ interface. Saved scan comparisons are the next part of that goal.
 2. Explore its immediate files and folders, sorted by size, with a combined total.
 3. Enter folders or return to their parent within the original scan root.
 4. Press `s` to save a fresh snapshot of the original scan root as JSON.
+5. Later, press `c` to compare that snapshot with the current files.
 
 Sizes are shown in raw bytes. Equal-size entries are ordered by name.
 Scanning finishes before the interface opens; navigating into a folder scans it
@@ -37,6 +38,7 @@ go run . /path/to/directory
 - Enter: open a selected folder; files do nothing.
 - Backspace: return to the parent, stopping at the original scan root.
 - `s`: open the snapshot save prompt.
+- `c`: open the snapshot comparison prompt.
 - `q` or Ctrl+C: quit.
 
 To save a snapshot, press `s`, enter an output path such as
@@ -72,23 +74,40 @@ relative path and size, sorted by path:
 ```
 
 Empty scans save `"files": []`. Directories have no separate records, so empty
-directories are not recorded. Snapshots cannot yet be loaded or compared.
+directories are not recorded.
 
 Run the tests with `go test ./...`.
 
-## Planned comparison example
+## Compare with a saved snapshot
 
-    ~/Projects                         Current      Change
+Press `c`, type the path of a previously saved snapshot, and press Enter. Relative
+paths resolve against the working directory shown in the prompt. Esc cancels.
+SkySpace validates the snapshot, requires its root to match the original scan
+root, and collects a fresh scan of that entire root, even while browsing a subfolder.
 
-    spreadlane/node_modules             12 GB        +3 GB
-    old-project/dist                     8 GB        +5 GB
-    skytui/dist                          3 GB        +1 GB
-    test-data                            2 GB        unchanged
+```text
+Changes since saved snapshot
+Root: /path/to/directory
+Compared with: /tmp/before.json
+Saved at: 2026-12-01 12:00:00 UTC
 
-    Compared with: yesterday, 18:30
+Status   Path              Change (bytes)
+removed  gone.txt                      -5
+added    new.txt                       +4
+grown    sub/grow.txt                  +5
+shrunk   sub/shrink.txt                -7
+added    zero.txt                       0
+```
 
-The planned comparison view will let you explore directories to find the files
-responsible for growth.
+Changes are sorted by relative path. Unchanged files are omitted; an unchanged
+scan shows `No changes since this snapshot.` Added and removed zero-byte files
+still appear. Renames count as removed and added; comparisons use paths and sizes,
+not file contents. The report shows files, without directory totals or row selection.
+
+Esc returns to the previous browser directory and selection. `q` or Ctrl+C quits.
+Invalid input or scan failures keep the prompt editable for retrying. Comparison
+never modifies the saved snapshot or refreshes the browser list. Loading and
+scanning are synchronous and may pause interaction for large scans.
 
 ## First-version target
 
@@ -101,14 +120,11 @@ responsible for growth.
 - Highlight added, removed, larger, and smaller entries.
 - Reveal a selected location in the system file manager.
 
-## Planned comparison rules
+## Planned comparison extensions
 
-- Compare entries by their path relative to the scan root.
-- Show absolute size changes, such as `+250 MB` or `-1.2 GB`.
-- Treat the first scan as a baseline, without inventing a change.
-- Treat moved or renamed files as removed and added in the first version.
-- Compare sizes and presence, not file contents: equal size does not mean
-  identical content.
+- Show directory-level changes alongside browsable entries.
+- Display human-readable changes, such as `+250 MB` or `-1.2 GB`.
+- Select the previous baseline automatically for the same scan root.
 - Label unreadable or skipped locations so they are not mistaken for empty
   or deleted directories.
 - Cancelled or incomplete scans do not replace the last completed baseline.
@@ -157,5 +173,5 @@ All without modifying the files being inspected.
 - Start with one directory scan and size navigation. Add saved snapshots
   and comparisons afterward.
 - Keep the first version read-only toward scanned files.
-- Use the status and usage sections for current behavior; comparison examples
-  and first-version targets describe planned features.
+- Use the status and usage sections for current behavior; first-version targets
+  and comparison extensions describe planned features.

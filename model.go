@@ -158,24 +158,40 @@ func (m *model) closeComparePrompt() {
 }
 
 func (m *model) compare() {
-	m.state = comparing
-	files, err := CollectFiles(m.scanRoot, m.scanRoot)
-	if err != nil {
-		m.compareError = fmt.Errorf("cant collect snapshot: %w", err)
+	snapshotPath := m.pathInput.Value()
+	if strings.TrimSpace(snapshotPath) == "" {
+		m.compareError = fmt.Errorf("enter a snapshot path")
 		return
 	}
-
-	ss, err := getSnapshot(m.pathInput.Value())
+	if !filepath.IsAbs(snapshotPath) {
+		snapshotPath = filepath.Join(m.snapshotBaseDir, snapshotPath)
+	}
+	snapshotPath = filepath.Clean(snapshotPath)
+	ss, err := getSnapshot(snapshotPath)
 	if err != nil {
 		m.compareError = fmt.Errorf("cant get the snapshot: %w", err)
 		return
 	}
 
-	if ss.Root != m.scanRoot {
-		m.compareError = fmt.Errorf("scan root is not the same with snapshot root, want: %s, got: %s", m.scanRoot, ss.Root)
+	scanRoot, err := filepath.Abs(m.scanRoot)
+	if err != nil {
+		m.compareError = fmt.Errorf("cant resolve scan root: %w", err)
+		return
+	}
+	if ss.Root != scanRoot {
+		m.compareError = fmt.Errorf("snapshot root does not match scan root: want %s, got %s", scanRoot, ss.Root)
+		return
+	}
+	files, err := CollectFiles(scanRoot, scanRoot)
+	if err != nil {
+		m.compareError = fmt.Errorf("cant collect snapshot: %w", err)
+		return
 	}
 
 	m.changes = compareFiles(ss.Files, files)
+	m.compareError = nil
+	m.pathInput.Blur()
+	m.state = comparing
 }
 
 func (m *model) submitSnapshot() {

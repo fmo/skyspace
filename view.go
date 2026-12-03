@@ -51,7 +51,7 @@ func (m model) View() tea.View {
 	fmt.Fprintf(&view, "\n%s\n\n", totalStyle.Render(fmt.Sprintf("Total: %d bytes", total)))
 
 	if m.state == comparePrompt {
-		fmt.Fprintln(&view, m.comparePromtView())
+		fmt.Fprintln(&view, m.comparePromptView())
 	}
 
 	if m.state == savePrompt {
@@ -99,7 +99,7 @@ func (m model) compareView() tea.View {
 			fmt.Fprintln(&view, row)
 		}
 	}
-	fmt.Fprintln(&view, "\n"+mutedStyle.Render("q/Ctrl+C quit"))
+	fmt.Fprintln(&view, "\n"+mutedStyle.Render("Esc back to browsing • q/Ctrl+C quit"))
 
 	return tea.NewView(view.String())
 }
@@ -111,17 +111,17 @@ func formatDelta(delta int64) string {
 	return strconv.FormatInt(delta, 10)
 }
 
-func (m model) comparePromtView() string {
+func (m model) comparePromptView() string {
 	var panel strings.Builder
 	fmt.Fprintf(&panel, "%s\n\n", titleStyle.Render("Compare snapshot"))
-	fmt.Fprintf(&panel, "Snaphost path: %s\n\n", m.pathInput.View())
+	fmt.Fprintf(&panel, "%s\n\n", m.pathInput.View())
 	fmt.Fprintf(&panel, "%s\n%s\n\n", mutedStyle.Render("Relative paths are resolved from:"), m.snapshotBaseDir)
 
 	if m.compareError != nil {
 		fmt.Fprintf(&panel, "\n%s\n", errorStyle.Render(fmt.Sprintf("Error: %v", m.compareError)))
 	}
 
-	fmt.Fprintf(&panel, "\n%s", mutedStyle.Render("Enter save • Esc cancel • Ctrl+C quit"))
+	fmt.Fprintf(&panel, "\n%s", mutedStyle.Render("Enter compare • Esc cancel • Ctrl+C quit"))
 
 	width := max(64, lipgloss.Width(m.snapshotBaseDir)+6)
 	return promptPanelStyle.Width(width).Render(panel.String())

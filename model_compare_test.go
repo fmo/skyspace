@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -96,5 +98,59 @@ func TestCompareSubmissionFailureAndRetry(t *testing.T) {
 				t.Fatal("comparison modified the saved snapshot")
 			}
 		})
+	}
+}
+
+func TestComparisonResultsControls(t *testing.T) {
+	original := model{scanRoot: "/root", currentDir: "/root/sub/deep", selected: 1,
+		list: []Entry{{name: "a.txt", size: 3}, {name: "b.txt", size: 5}}}
+	m := original
+	m.state = comparing
+	m.changes = []fileChange{{Path: "new.txt", Status: changeAdded, AfterSize: 3, Delta: 3}}
+	m.comparisonPath = "/tmp/before.json"
+	m.comparisonSavedAt = time.Now().UTC()
+
+	for _, key := range []rune{tea.KeyUp, tea.KeyDown, tea.KeyEnter, tea.KeyBackspace, 's', 'c'} {
+		updated, cmd := m.Update(tea.KeyPressMsg{Code: key})
+		got := updated.(model)
+		if cmd != nil || !reflect.DeepEqual(got, m) {
+			t.Fatalf("key %v should not act on browser state while showing results", key)
+		}
+	}
+	for _, key := range []tea.KeyPressMsg{{Code: 'q', Text: "q"}, {Code: 'c', Mod: tea.ModCtrl}} {
+		_, cmd := m.Update(key)
+		if cmd == nil {
+			t.Fatalf("%v should quit", key)
+		}
+		if _, ok := cmd().(tea.QuitMsg); !ok {
+			t.Fatalf("%v did not return a quit command", key)
+		}
+	}
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	got := updated.(model)
+	if cmd != nil || !reflect.DeepEqual(got, original) {
+		t.Fatalf("Esc should restore browsing and clear comparison state: %+v", got)
+	}
+	// The no-changes report must support the same return flow.
+	m.changes = nil
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	if !reflect.DeepEqual(updated.(model), original) {
+		t.Fatal("Esc from an empty report should restore browsing")
+	}
+}
+
+func TestComparisonPromptLabelsAndCancel(t *testing.T) {
+	original := model{scanRoot: "/root", currentDir: "/root/sub", selected: 1,
+		list: []Entry{{name: "a"}, {name: "b"}}}
+	opened, _ := original.Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
+	m := opened.(model)
+	if m.pathInput.Prompt != "Snapshot path: " || !strings.Contains(m.View().Content, "Enter compare") {
+		t.Fatal("comparison prompt must identify its input and action")
+	}
+	m.pathInput.SetValue("before.json")
+	m.compareError = fmt.Errorf("test load error")
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	if !reflect.DeepEqual(updated.(model), original) {
+		t.Fatal("cancel should clear prompt errors and preserve browsing")
 	}
 }

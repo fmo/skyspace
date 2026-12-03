@@ -47,6 +47,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if key.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
+		if m.state == comparing {
+			switch key.String() {
+			case "esc":
+				m.closeComparePrompt()
+				m.changes = nil
+				m.comparisonPath = ""
+				m.comparisonSavedAt = time.Time{}
+			case "q":
+				return m, tea.Quit
+			}
+			return m, nil
+		}
 		if m.state == savePrompt && key.String() == "esc" {
 			m.closeSavePrompt()
 			return m, nil
@@ -109,7 +121,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.compareError = nil
 			m.state = comparePrompt
 			m.pathInput = textinput.New()
-			m.pathInput.Prompt = "Output path: "
+			m.pathInput.Prompt = "Snapshot path: "
 			m.pathInput.Placeholder = "/path/to/snapshot.json"
 			m.pathInput.SetWidth(40)
 			inputStyles := m.pathInput.Styles()

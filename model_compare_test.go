@@ -85,6 +85,9 @@ func TestCompareSubmissionFailureAndRetry(t *testing.T) {
 			if m.state != comparing || m.compareError != nil || !slices.Equal(m.changes, want) || m.pathInput.Focused() {
 				t.Fatalf("retry must open results and clear the error: %+v", m)
 			}
+			if m.comparisonPath != input || !m.comparisonSavedAt.Equal(baseline.ScannedAt) {
+				t.Fatal("report metadata must identify the loaded snapshot and its saved timestamp")
+			}
 			if m.currentDir != original.currentDir || m.selected != original.selected || !slices.Equal(m.list, original.list) {
 				t.Fatal("successful submission changed browser state")
 			}

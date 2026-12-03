@@ -71,9 +71,44 @@ func (m model) View() tea.View {
 func (m model) compareView() tea.View {
 	var view strings.Builder
 
-	fmt.Fprintf(&view, "hello there %s", m.pathInput.Value())
+	fmt.Fprintln(&view, titleStyle.Render("Changes since saved snapshot"))
+	fmt.Fprintln(&view, pathStyle.Render("Root: "+m.scanRoot))
+	fmt.Fprintln(&view, "Compared with: "+m.comparisonPath)
+	fmt.Fprintf(&view, "Saved at: %s\n\n", m.comparisonSavedAt.UTC().Format("2006-01-02 15:04:05 UTC"))
+
+	if len(m.changes) == 0 {
+		fmt.Fprintln(&view, mutedStyle.Render("No changes since this snapshot."))
+	} else {
+		statusWidth, pathWidth, deltaWidth := 7, 24, len("Change (bytes)")
+		for _, change := range m.changes {
+			statusWidth = max(statusWidth, lipgloss.Width(string(change.Status)))
+			pathWidth = max(pathWidth, lipgloss.Width(change.Path))
+			deltaWidth = max(deltaWidth, len(formatDelta(change.Delta)))
+		}
+		header := fmt.Sprintf("%s  %s  %*s", padColumn("Status", statusWidth), padColumn("Path", pathWidth), deltaWidth, "Change (bytes)")
+		fmt.Fprintln(&view, mutedStyle.Render(header))
+		fmt.Fprintln(&view, mutedStyle.Render(strings.Repeat("─", statusWidth+pathWidth+deltaWidth+4)))
+		for _, change := range m.changes {
+			row := fmt.Sprintf("%s  %s  %*s", padColumn(string(change.Status), statusWidth), padColumn(change.Path, pathWidth), deltaWidth, formatDelta(change.Delta))
+			switch change.Status {
+			case changeAdded, changeGrown:
+				row = successStyle.Render(row)
+			case changeRemoved, changeShrunk:
+				row = errorStyle.Render(row)
+			}
+			fmt.Fprintln(&view, row)
+		}
+	}
+	fmt.Fprintln(&view, "\n"+mutedStyle.Render("q/Ctrl+C quit"))
 
 	return tea.NewView(view.String())
+}
+
+func formatDelta(delta int64) string {
+	if delta > 0 {
+		return "+" + strconv.FormatInt(delta, 10)
+	}
+	return strconv.FormatInt(delta, 10)
 }
 
 func (m model) comparePromtView() string {

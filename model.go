@@ -21,19 +21,21 @@ const (
 )
 
 type model struct {
-	state           viewState
-	pathInput       textinput.Model
-	snapshotBaseDir string
-	saveError       error
-	saveMessage     string
-	scanRoot        string
-	currentDir      string
-	list            []Entry
-	browseError     error
-	selected        int
-	compareError    error
-	compareMessage  string
-	changes         []fileChange
+	state             viewState
+	pathInput         textinput.Model
+	snapshotBaseDir   string
+	saveError         error
+	saveMessage       string
+	scanRoot          string
+	currentDir        string
+	list              []Entry
+	browseError       error
+	selected          int
+	compareError      error
+	compareMessage    string
+	changes           []fileChange
+	comparisonPath    string
+	comparisonSavedAt time.Time
 }
 
 func (m model) Init() tea.Cmd {
@@ -189,6 +191,8 @@ func (m *model) compare() {
 	}
 
 	m.changes = compareFiles(ss.Files, files)
+	m.comparisonPath = snapshotPath
+	m.comparisonSavedAt = ss.ScannedAt
 	m.compareError = nil
 	m.pathInput.Blur()
 	m.state = comparing

@@ -1,11 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -91,7 +94,54 @@ func parentExist(outputPath string) (string, error) {
 	return parentDir, nil
 }
 
-func getSnapshot(snapshotPath string) (*snapshot, error) {
+func getSnapshotFile(snapshotPath, scanRoot string) (string, error) {
+	scanRootName := filepath.Base(scanRoot)
+	if scanRootName == "" {
+		return "", errors.New("cant get the base for scan root")
+	}
+
+	entries, err := os.ReadDir(snapshotPath)
+	if err != nil {
+		return "", fmt.Errorf("cant read files: %w", err)
+	}
+
+	scanRootList := make([]string, 0)
+	for _, entry := range entries {
+		index := strings.Index(entry.Name(), "-")
+		if entry.Name()[:index] == scanRootName {
+			scanRootList = append(scanRootList, entry.Name())
+		}
+	}
+
+	slices.SortFunc(scanRootList, func(list1, list2 string) int {
+		stem := strings.TrimSuffix(list1, filepath.Ext(list1))
+		timestamp := strings.TrimPrefix(stem, scanRootName+"-")
+
+		stem2 := strings.TrimSuffix(list2, filepath.Ext(list2))
+		timestamp2 := strings.TrimPrefix(stem2, scanRootName+"-")
+
+		t1, err := time.Parse("20060102T150405Z", timestamp)
+		if err != nil {
+			return 0
+		}
+		t2, err := time.Parse("20060102T150405Z", timestamp2)
+		if err != nil {
+			return 0
+		}
+
+		return cmp.Compare(t2.Unix(), t1.Unix())
+	})
+
+	return filepath.Join(snapshotPath, scanRootList[0]), nil
+}
+
+func getSnapshot(snapshotPath, scanRoot string) (*snapshot, error) {
+	var err error
+	snapshotPath, err = getSnapshotFile(snapshotPath, scanRoot)
+	if err != nil {
+		return nil, err
+	}
+
 	contents, err := os.ReadFile(snapshotPath)
 	if err != nil {
 		return nil, fmt.Errorf("read snapshot: %w", err)

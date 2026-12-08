@@ -2,12 +2,10 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 )
 
@@ -15,15 +13,12 @@ type viewState int
 
 const (
 	browsing viewState = iota
-	savePrompt
-	comparePrompt
 	comparing
 )
 
 type model struct {
+	snapshotDir       string
 	state             viewState
-	pathInput         textinput.Model
-	snapshotBaseDir   string
 	saveError         error
 	saveMessage       string
 	scanRoot          string
@@ -59,76 +54,28 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
-		if m.state == savePrompt && key.String() == "esc" {
-			m.closeSavePrompt()
-			return m, nil
-		}
-		if m.state == savePrompt && key.String() == "enter" {
-			m.submitSnapshot()
-			return m, nil
-		}
-		if m.state == comparePrompt && key.String() == "enter" {
-			m.compare()
-			return m, nil
-		}
-		if m.state == comparePrompt && key.String() == "esc" {
-			m.closeComparePrompt()
-			return m, nil
-		}
 	}
-	if m.state == savePrompt || m.state == comparePrompt {
-		var cmd tea.Cmd
-		m.pathInput, cmd = m.pathInput.Update(msg)
-		return m, cmd
-	}
-
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "q":
 			return m, tea.Quit
 		case "s":
-			workingDir, err := os.Getwd()
-			if err != nil {
-				m.browseError = fmt.Errorf("cant resolve working directory: %w", err)
-				return m, nil
-			}
-			m.snapshotBaseDir = workingDir
 			m.saveMessage = ""
 			m.saveError = nil
-			m.state = savePrompt
-			m.pathInput = textinput.New()
-			m.pathInput.Prompt = "Output path: "
-			m.pathInput.Placeholder = "/path/to/snapshot.json"
-			m.pathInput.SetWidth(40)
-			inputStyles := m.pathInput.Styles()
-			inputStyles.Focused.Prompt = pathStyle
-			inputStyles.Focused.Placeholder = mutedStyle
-			m.pathInput.SetStyles(inputStyles)
-			return m, m.pathInput.Focus()
+			m.submitSnapshot()
+			m.state = browsing
+			return m, nil
 		case "down":
 			if m.selected < len(m.list)-1 {
 				m.selected++
 			}
 		case "c":
-			workingDir, err := os.Getwd()
-			if err != nil {
-				m.compareError = fmt.Errorf("cant resolve working directory: %w", err)
-				return m, nil
-			}
-			m.snapshotBaseDir = workingDir
 			m.compareMessage = ""
 			m.compareError = nil
-			m.state = comparePrompt
-			m.pathInput = textinput.New()
-			m.pathInput.Prompt = "Snapshot path: "
-			m.pathInput.Placeholder = "/path/to/snapshot.json"
-			m.pathInput.SetWidth(40)
-			inputStyles := m.pathInput.Styles()
-			inputStyles.Focused.Prompt = pathStyle
-			inputStyles.Focused.Placeholder = mutedStyle
-			m.pathInput.SetStyles(inputStyles)
-			return m, m.pathInput.Focus()
+			m.state = comparing
+			m.compare()
+			return m, nil
 		case "backspace":
 			if m.scanRoot == m.currentDir {
 				return m, nil
@@ -155,33 +102,19 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *model) closeSavePrompt() {
-	m.state = browsing
-	m.pathInput.Blur()
-	m.pathInput = textinput.Model{}
-	m.snapshotBaseDir = ""
-	m.saveError = nil
-}
-
 func (m *model) closeComparePrompt() {
 	m.state = browsing
-	m.pathInput.Blur()
-	m.pathInput = textinput.Model{}
-	m.snapshotBaseDir = ""
 	m.compareError = nil
 }
 
 func (m *model) compare() {
-	snapshotPath := m.pathInput.Value()
+	snapshotPath := m.snapshotDir
 	if strings.TrimSpace(snapshotPath) == "" {
 		m.compareError = fmt.Errorf("enter a snapshot path")
 		return
 	}
-	if !filepath.IsAbs(snapshotPath) {
-		snapshotPath = filepath.Join(m.snapshotBaseDir, snapshotPath)
-	}
 	snapshotPath = filepath.Clean(snapshotPath)
-	ss, err := getSnapshot(snapshotPath)
+	ss, err := getSnapshot(snapshotPath, m.scanRoot)
 	if err != nil {
 		m.compareError = fmt.Errorf("cant get the snapshot: %w", err)
 		return
@@ -203,22 +136,31 @@ func (m *model) compare() {
 	}
 
 	m.changes = compareFiles(ss.Files, files)
+	snapshotPath, err = getSnapshotFile(snapshotPath, scanRoot)
+	if err != nil {
+		m.compareError = fmt.Errorf("cant get snapshot file: %w", err)
+	}
 	m.comparisonPath = snapshotPath
 	m.comparisonSavedAt = ss.ScannedAt
 	m.compareError = nil
-	m.pathInput.Blur()
 	m.state = comparing
 }
 
 func (m *model) submitSnapshot() {
-	outputPath := m.pathInput.Value()
+	base := filepath.Base(m.scanRoot)
+	if base == "" {
+		m.saveError = fmt.Errorf("need the scan root")
+		return
+	}
+
+	snapshotFile := fmt.Sprintf("%s-%s.json", base, time.Now().UTC().Format("20060102T150405Z"))
+
+	outputPath := filepath.Join(m.snapshotDir, snapshotFile)
 	if strings.TrimSpace(outputPath) == "" {
 		m.saveError = fmt.Errorf("enter an output path")
 		return
 	}
-	if !filepath.IsAbs(outputPath) {
-		outputPath = filepath.Join(m.snapshotBaseDir, outputPath)
-	}
+
 	outputPath = filepath.Clean(outputPath)
 	files, err := CollectFiles(m.scanRoot, m.scanRoot)
 	if err != nil {
@@ -231,19 +173,18 @@ func (m *model) submitSnapshot() {
 		m.saveError = err
 		return
 	}
-	m.closeSavePrompt()
 	m.saveMessage = "Snapshot saved: " + outputPath
 }
 
 // navigate replaces the current directory only after it has been read successfully.
 func (m *model) navigate(path string) {
-	entries, err := SummarizeDirectory(path)
+	list, err := SummarizeDirectory(path)
 	if err != nil {
 		m.browseError = err
 		return
 	}
 	m.currentDir = path
-	m.list = entries
+	m.list = list
 	m.selected = 0
 	m.browseError = nil
 }

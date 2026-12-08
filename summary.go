@@ -9,8 +9,8 @@ import (
 
 type Entry struct {
 	name string
-	size int64
 	kind string
+	size int64
 }
 
 func SummarizeDirectory(dir string) ([]Entry, error) {
@@ -19,7 +19,7 @@ func SummarizeDirectory(dir string) ([]Entry, error) {
 		return []Entry{}, err
 	}
 
-	result := make([]Entry, 0, len(entries))
+	list := make([]Entry, 0, len(entries))
 	for _, entry := range entries {
 		if !entry.Type().IsRegular() && !entry.Type().IsDir() {
 			continue
@@ -29,22 +29,22 @@ func SummarizeDirectory(dir string) ([]Entry, error) {
 			if err != nil {
 				return []Entry{}, err
 			}
-			result = append(result, Entry{name: entry.Name(), size: fileInfo.Size(), kind: "file"})
+			list = append(list, Entry{name: entry.Name(), size: fileInfo.Size(), kind: "file"})
 			continue
 		}
 		total, err := Scan(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			return []Entry{}, err
 		}
-		result = append(result, Entry{name: entry.Name(), size: total, kind: "folder"})
+		list = append(list, Entry{name: entry.Name(), size: total, kind: "folder"})
 	}
 
-	slices.SortFunc(result, func(x, y Entry) int {
+	slices.SortFunc(list, func(x, y Entry) int {
 		if order := cmp.Compare(y.size, x.size); order != 0 {
 			return order
 		}
 		return cmp.Compare(x.name, y.name)
 	})
 
-	return result, nil
+	return list, nil
 }

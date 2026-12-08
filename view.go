@@ -50,20 +50,10 @@ func (m model) View() tea.View {
 	}
 	fmt.Fprintf(&view, "\n%s\n\n", totalStyle.Render(fmt.Sprintf("Total: %d bytes", total)))
 
-	if m.state == comparePrompt {
-		fmt.Fprintln(&view, m.comparePromptView())
+	if m.saveMessage != "" {
+		fmt.Fprintf(&view, "%s\n\n", successStyle.Render(m.saveMessage))
 	}
-
-	if m.state == savePrompt {
-		fmt.Fprintln(&view, m.savePromptView())
-	}
-
-	if m.state != savePrompt && m.state != comparePrompt {
-		if m.saveMessage != "" {
-			fmt.Fprintf(&view, "%s\n\n", successStyle.Render(m.saveMessage))
-		}
-		fmt.Fprintln(&view, mutedStyle.Render("↑/↓ select • Enter open • Backspace parent • s save • c compare • q/Ctrl+C quit"))
-	}
+	fmt.Fprintln(&view, mutedStyle.Render("↑/↓ select • Enter open • Backspace parent • s save • c compare • q/Ctrl+C quit"))
 
 	return tea.NewView(view.String())
 }
@@ -71,6 +61,7 @@ func (m model) View() tea.View {
 func (m model) compareView() tea.View {
 	var view strings.Builder
 
+	fmt.Fprintln(&view, m.compareError)
 	fmt.Fprintln(&view, titleStyle.Render("Changes since saved snapshot"))
 	fmt.Fprintln(&view, pathStyle.Render("Root: "+m.scanRoot))
 	fmt.Fprintln(&view, "Compared with: "+m.comparisonPath)
@@ -109,36 +100,6 @@ func formatDelta(delta int64) string {
 		return "+" + strconv.FormatInt(delta, 10)
 	}
 	return strconv.FormatInt(delta, 10)
-}
-
-func (m model) comparePromptView() string {
-	var panel strings.Builder
-	fmt.Fprintf(&panel, "%s\n\n", titleStyle.Render("Compare snapshot"))
-	fmt.Fprintf(&panel, "%s\n\n", m.pathInput.View())
-	fmt.Fprintf(&panel, "%s\n%s\n\n", mutedStyle.Render("Relative paths are resolved from:"), m.snapshotBaseDir)
-
-	if m.compareError != nil {
-		fmt.Fprintf(&panel, "\n%s\n", errorStyle.Render(fmt.Sprintf("Error: %v", m.compareError)))
-	}
-
-	fmt.Fprintf(&panel, "\n%s", mutedStyle.Render("Enter compare • Esc cancel • Ctrl+C quit"))
-
-	width := max(64, lipgloss.Width(m.snapshotBaseDir)+6)
-	return promptPanelStyle.Width(width).Render(panel.String())
-}
-
-func (m model) savePromptView() string {
-	var panel strings.Builder
-	fmt.Fprintf(&panel, "%s\n\n", titleStyle.Render("Save snapshot"))
-	fmt.Fprintf(&panel, "%s\n%s\n\n", mutedStyle.Render("Save location for relative paths:"), m.snapshotBaseDir)
-	fmt.Fprintln(&panel, m.pathInput.View())
-	if m.saveError != nil {
-		fmt.Fprintf(&panel, "\n%s\n", errorStyle.Render(fmt.Sprintf("Error: %v", m.saveError)))
-	}
-	fmt.Fprintf(&panel, "\n%s", mutedStyle.Render("Enter save • Esc cancel • Ctrl+C quit"))
-	// Keep the input and base directory intact; terminal-size handling is separate.
-	width := max(64, lipgloss.Width(m.snapshotBaseDir)+6)
-	return promptPanelStyle.Width(width).Render(panel.String())
 }
 
 // padColumn uses terminal display width so Unicode names align with other rows.

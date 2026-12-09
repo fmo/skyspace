@@ -1,11 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -19,6 +22,27 @@ type snapshot struct {
 	Root      string    `json:"root"`
 	ScannedAt time.Time `json:"scanned_at"`
 	Files     []file    `json:"files"`
+}
+
+func nextSnapshotPath(snapshotDir, scanRootName string) (string, error) {
+	snapshotStem := fmt.Sprintf("%s-%s", scanRootName, time.Now().UTC().Format("20060102T150405Z"))
+
+	var filename string
+
+	for suffixNum := 0; ; suffixNum++ {
+		filename = snapshotStem + ".json"
+		if suffixNum > 0 {
+			filename = fmt.Sprintf("%s-%d.json", snapshotStem, suffixNum)
+		}
+
+		_, err := os.Stat(filepath.Join(snapshotDir, filename))
+		if errors.Is(err, os.ErrNotExist) {
+			return filepath.Join(snapshotDir, filename), nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("check snapshot path: %w", err)
+		}
+	}
 }
 
 func saveSnapshot(outputPath, scanDir string, data snapshot) error {
@@ -37,7 +61,7 @@ func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 		return fmt.Errorf("cant check if the directory is outside of scan dir: %w", err)
 	}
 	if !outside {
-		return fmt.Errorf("saving directory should be outside the scanning dir")
+		return fmt.Errorf("saving directory should be outside the scanning dir, outputpath: %s", outputPath)
 	}
 
 	tempFile, err := os.CreateTemp(parentDir, "snapshot-*.json")
@@ -76,8 +100,8 @@ func isOutside(outputPath, scanDir string) (bool, error) {
 	return true, nil
 }
 
-func parentExist(outputPath string) (string, error) {
-	parentDir := filepath.Dir(outputPath)
+func parentExist(path string) (string, error) {
+	parentDir := filepath.Dir(path)
 
 	parentInfo, err := os.Stat(parentDir)
 	if err != nil {
@@ -91,7 +115,57 @@ func parentExist(outputPath string) (string, error) {
 	return parentDir, nil
 }
 
-func getSnapshot(snapshotPath string) (*snapshot, error) {
+func getSnapshotFile(snapshotPath, scanRoot string) (string, error) {
+	scanRootName := filepath.Base(scanRoot)
+	if scanRootName == "" {
+		return "", errors.New("cant get the base for scan root")
+	}
+
+	entries, err := os.ReadDir(snapshotPath)
+	if err != nil {
+		return "", fmt.Errorf("cant read files: %w", err)
+	}
+
+	scanRootList := make([]string, 0)
+	for _, entry := range entries {
+		if entry.Type().IsRegular() && strings.HasPrefix(entry.Name(), scanRootName+"-") && filepath.Ext(entry.Name()) == ".json" {
+			scanRootList = append(scanRootList, entry.Name())
+		}
+	}
+
+	if len(scanRootList) == 0 {
+		return "", errors.New("No snapshot for this folder yet. Press s to save one.")
+	}
+
+	slices.SortFunc(scanRootList, func(list1, list2 string) int {
+		stem := strings.TrimSuffix(list1, filepath.Ext(list1))
+		timestamp := strings.TrimPrefix(stem, scanRootName+"-")
+
+		stem2 := strings.TrimSuffix(list2, filepath.Ext(list2))
+		timestamp2 := strings.TrimPrefix(stem2, scanRootName+"-")
+
+		t1, err := time.Parse("20060102T150405Z", timestamp)
+		if err != nil {
+			return 0
+		}
+		t2, err := time.Parse("20060102T150405Z", timestamp2)
+		if err != nil {
+			return 0
+		}
+
+		return cmp.Compare(t2.Unix(), t1.Unix())
+	})
+
+	return filepath.Join(snapshotPath, scanRootList[0]), nil
+}
+
+func getSnapshot(snapshotPath, scanRoot string) (*snapshot, error) {
+	var err error
+	snapshotPath, err = getSnapshotFile(snapshotPath, scanRoot)
+	if err != nil {
+		return nil, err
+	}
+
 	contents, err := os.ReadFile(snapshotPath)
 	if err != nil {
 		return nil, fmt.Errorf("read snapshot: %w", err)

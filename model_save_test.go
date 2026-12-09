@@ -10,6 +10,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"testing/synctest"
 )
 
 func TestSaveFromSubdirectory(t *testing.T) {
@@ -33,8 +34,10 @@ func TestSaveFromSubdirectory(t *testing.T) {
 	m := model{scanRoot: root, currentDir: nested, list: entries, snapshotDir: snapshotDir}
 	seen := make(map[string]bool)
 	for _, size := range []int{5, 9} {
-		if err := save(filepath.Join(nested, "inside.txt"), size); err != nil {
-			t.Fatal(err)
+		if size == 9 {
+			if err := save(filepath.Join(nested, "inside.txt"), size); err != nil {
+				t.Fatal(err)
+			}
 		}
 		started := time.Now().UTC()
 		updated, _ := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
@@ -120,4 +123,37 @@ func TestSaveFailureAndRetry(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestIncreasingSnapshot(t *testing.T) {
+	scanRoot := t.TempDir()
+	snapshotDir := t.TempDir()
+
+	if err := os.Mkdir(filepath.Join(scanRoot, "sub"), 0o700); err != nil {
+		t.Fatalf("cant create sub dir: %v", err)
+	}
+
+	if err := save(filepath.Join(scanRoot, "a.txt"), 3); err != nil {
+		t.Fatalf("cant create the file: %v", err)
+	}
+
+	m := model{scanRoot: scanRoot, snapshotDir: snapshotDir, currentDir: scanRoot}
+
+	synctest.Test(t, func(t *testing.T) {
+		key := tea.KeyPressMsg{Code: 's'}
+		stem := filepath.Base(scanRoot) + "-20000101T000000Z"
+
+		for _, name := range []string{stem + ".json", stem + "-1.json"} {
+			updated, _ := m.Update(key)
+			m = updated.(model)
+
+			if m.saveError != nil {
+				t.Fatal(m.saveError)
+			}
+
+			if _, err := os.Stat(filepath.Join(snapshotDir, name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
 }

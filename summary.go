@@ -13,6 +13,8 @@ type Entry struct {
 	size int64
 }
 
+// SummarizeDirectory lists the immediate files and folders in dir, largest first.
+// Folder sizes include all regular files at every depth.
 func SummarizeDirectory(dir string) ([]Entry, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

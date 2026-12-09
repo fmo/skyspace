@@ -14,7 +14,7 @@ import (
 
 func TestSaveFromSubdirectory(t *testing.T) {
 	workingDir := t.TempDir()
-	t.Chdir(workingDir)
+	snapshotDir := t.TempDir()
 	root := filepath.Join(workingDir, "root")
 	nested := filepath.Join(root, "sub")
 	if err := os.MkdirAll(nested, 0o700); err != nil {
@@ -30,28 +30,34 @@ func TestSaveFromSubdirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := model{scanRoot: root, currentDir: nested, list: entries}
+	m := model{scanRoot: root, currentDir: nested, list: entries, snapshotDir: snapshotDir}
+	seen := make(map[string]bool)
 	for _, size := range []int{5, 9} {
 		if err := save(filepath.Join(nested, "inside.txt"), size); err != nil {
 			t.Fatal(err)
 		}
-		opened, _ := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
-		m = opened.(model)
-		if !strings.Contains(m.View().Content, workingDir) {
-			t.Fatal("prompt should show the working directory for relative paths")
-		}
-		m.pathInput.SetValue("saved.json")
 		started := time.Now().UTC()
-		updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		updated, _ := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
 		m = updated.(model)
-		if m.state != browsing || m.saveError != nil || m.pathInput.Value() != "" {
-			t.Fatalf("successful save should close and clear the prompt: %+v", m)
+		if m.state != browsing || m.saveError != nil {
+			t.Fatalf("expected save to succeed in browsing, got %v", m.saveError)
 		}
 		if m.currentDir != nested || m.selected != 0 || !slices.Equal(m.list, entries) {
 			t.Fatal("saving changed the current browser state")
 		}
-		outputPath := filepath.Join(workingDir, "saved.json")
-		if !strings.Contains(m.View().Content, "Snapshot saved: "+outputPath) {
+		matches, err := filepath.Glob(filepath.Join(snapshotDir, "root-*.json"))
+		if err != nil || len(matches) != len(seen)+1 {
+			t.Fatalf("expected one additional snapshot, found %v (error %v)", matches, err)
+		}
+		var outputPath string
+		for _, path := range matches {
+			if !seen[path] {
+				outputPath = path
+				seen[path] = true
+				break
+			}
+		}
+		if !strings.Contains(m.View().Content, outputPath) {
 			t.Fatal("success should show the absolute saved path")
 		}
 		contents, err := os.ReadFile(outputPath)
@@ -72,63 +78,45 @@ func TestSaveFromSubdirectory(t *testing.T) {
 	}
 }
 
-func TestSavePromptFailureAndRetry(t *testing.T) {
-	for _, failure := range []string{"empty path", "inside root", "collection", "missing output parent"} {
+func TestSaveFailureAndRetry(t *testing.T) {
+	for _, failure := range []string{"inside root", "collection", "unwritable destination"} {
 		t.Run(failure, func(t *testing.T) {
-			dir := t.TempDir()
-			root := filepath.Join(dir, "root")
-			if err := os.Mkdir(root, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			outputPath := filepath.Join(dir, "saved.json")
-			previous := []byte(`{"previous":"snapshot"}`)
-			if err := os.WriteFile(outputPath, previous, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			entries := []Entry{{name: "a.txt", size: 3}, {name: "b.txt", size: 5}}
-			original := model{scanRoot: root, currentDir: root, list: entries, selected: 1}
-			opened, _ := original.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
-			m := opened.(model)
-			input := outputPath
+			root := t.TempDir()
+			snapshotDir := t.TempDir()
+			entries := []Entry{{name: "a"}, {name: "b"}}
+			m := model{scanRoot: root, currentDir: root, snapshotDir: snapshotDir, selected: 1, list: entries}
 			switch failure {
-			case "empty path":
-				input = ""
 			case "inside root":
-				input = filepath.Join(root, "rejected.json")
+				m.snapshotDir = root
 			case "collection":
 				if err := os.Remove(root); err != nil {
 					t.Fatal(err)
 				}
-			case "missing output parent":
-				// A nonexistent parent fails saving after collection succeeds.
-				input = filepath.Join(dir, "missing", "saved.json")
+			case "unwritable destination":
+				m.snapshotDir = filepath.Join(snapshotDir, "regular-file")
+				if err := os.WriteFile(m.snapshotDir, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
 			}
-			m.pathInput.SetValue(input)
-			updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+			key := tea.KeyPressMsg{Code: 's', Text: "s"}
+			updated, _ := m.Update(key)
 			m = updated.(model)
-			if m.state != savePrompt || m.saveError == nil || m.pathInput.Value() != input {
-				t.Fatal("failure should keep the entered path editable and show an error")
+			if m.state != browsing || m.saveError == nil || !strings.Contains(m.View().Content, m.saveError.Error()) {
+				t.Fatal("save failure should be visible while browsing")
 			}
-			if m.currentDir != original.currentDir || m.selected != original.selected || !slices.Equal(m.list, entries) {
-				t.Fatal("failure changed the browser state")
-			}
-			contents, err := os.ReadFile(outputPath)
-			if err != nil || string(contents) != string(previous) {
-				t.Fatalf("failure changed previous snapshot: contents %q, error %v", contents, err)
-			}
-			if !strings.Contains(m.View().Content, "Error:") {
-				t.Fatal("failure should be visible alongside the prompt")
+			if m.currentDir != root || m.selected != 1 || !slices.Equal(m.list, entries) {
+				t.Fatal("failed save changed browser state")
 			}
 			if failure == "collection" {
 				if err := os.Mkdir(root, 0o700); err != nil {
 					t.Fatal(err)
 				}
 			}
-			m.pathInput.SetValue(outputPath)
-			updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+			m.snapshotDir = snapshotDir
+			updated, _ = m.Update(key)
 			m = updated.(model)
-			if m.state != browsing || m.saveError != nil || m.selected != original.selected || !strings.Contains(m.View().Content, "Snapshot saved:") {
-				t.Fatal("retry should save, clear error, and preserve selection")
+			if m.state != browsing || m.saveError != nil || m.selected != 1 || !strings.Contains(m.View().Content, snapshotDir) {
+				t.Fatal("retry should save, clear the error, and preserve selection")
 			}
 		})
 	}

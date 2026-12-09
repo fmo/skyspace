@@ -24,6 +24,27 @@ type snapshot struct {
 	Files     []file    `json:"files"`
 }
 
+func nextSnapshotPath(snapshotDir, scanRootName string) (string, error) {
+	snapshotStem := fmt.Sprintf("%s-%s", scanRootName, time.Now().UTC().Format("20060102T150405Z"))
+
+	var filename string
+
+	for suffixNum := 0; ; suffixNum++ {
+		filename = snapshotStem + ".json"
+		if suffixNum > 0 {
+			filename = fmt.Sprintf("%s-%d.json", snapshotStem, suffixNum)
+		}
+
+		_, err := os.Stat(filepath.Join(snapshotDir, filename))
+		if errors.Is(err, os.ErrNotExist) {
+			return filepath.Join(snapshotDir, filename), nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("check snapshot path: %w", err)
+		}
+	}
+}
+
 func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 	outputPath, err := filepath.Abs(outputPath)
 	if err != nil {
@@ -40,7 +61,7 @@ func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 		return fmt.Errorf("cant check if the directory is outside of scan dir: %w", err)
 	}
 	if !outside {
-		return fmt.Errorf("saving directory should be outside the scanning dir")
+		return fmt.Errorf("saving directory should be outside the scanning dir, outputpath: %s", outputPath)
 	}
 
 	tempFile, err := os.CreateTemp(parentDir, "snapshot-*.json")
@@ -79,8 +100,8 @@ func isOutside(outputPath, scanDir string) (bool, error) {
 	return true, nil
 }
 
-func parentExist(outputPath string) (string, error) {
-	parentDir := filepath.Dir(outputPath)
+func parentExist(path string) (string, error) {
+	parentDir := filepath.Dir(path)
 
 	parentInfo, err := os.Stat(parentDir)
 	if err != nil {
@@ -107,10 +128,13 @@ func getSnapshotFile(snapshotPath, scanRoot string) (string, error) {
 
 	scanRootList := make([]string, 0)
 	for _, entry := range entries {
-		index := strings.Index(entry.Name(), "-")
-		if entry.Name()[:index] == scanRootName {
+		if entry.Type().IsRegular() && strings.HasPrefix(entry.Name(), scanRootName+"-") && filepath.Ext(entry.Name()) == ".json" {
 			scanRootList = append(scanRootList, entry.Name())
 		}
+	}
+
+	if len(scanRootList) == 0 {
+		return "", errors.New("No snapshot for this folder yet. Press s to save one.")
 	}
 
 	slices.SortFunc(scanRootList, func(list1, list2 string) int {

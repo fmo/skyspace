@@ -61,6 +61,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "q":
 			return m, tea.Quit
 		case "s":
+			m.compareError = nil
 			m.saveMessage = ""
 			m.saveError = nil
 			m.submitSnapshot()
@@ -73,7 +74,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "c":
 			m.compareMessage = ""
 			m.compareError = nil
-			m.state = comparing
 			m.compare()
 			return m, nil
 		case "backspace":
@@ -116,7 +116,7 @@ func (m *model) compare() {
 	snapshotPath = filepath.Clean(snapshotPath)
 	ss, err := getSnapshot(snapshotPath, m.scanRoot)
 	if err != nil {
-		m.compareError = fmt.Errorf("cant get the snapshot: %w", err)
+		m.compareError = err
 		return
 	}
 
@@ -139,6 +139,7 @@ func (m *model) compare() {
 	snapshotPath, err = getSnapshotFile(snapshotPath, scanRoot)
 	if err != nil {
 		m.compareError = fmt.Errorf("cant get snapshot file: %w", err)
+		return
 	}
 	m.comparisonPath = snapshotPath
 	m.comparisonSavedAt = ss.ScannedAt
@@ -147,15 +148,18 @@ func (m *model) compare() {
 }
 
 func (m *model) submitSnapshot() {
-	base := filepath.Base(m.scanRoot)
-	if base == "" {
+	scanRootName := filepath.Base(m.scanRoot)
+	if scanRootName == "" {
 		m.saveError = fmt.Errorf("need the scan root")
 		return
 	}
 
-	snapshotFile := fmt.Sprintf("%s-%s.json", base, time.Now().UTC().Format("20060102T150405Z"))
+	outputPath, err := nextSnapshotPath(m.snapshotDir, scanRootName)
+	if err != nil {
+		m.saveError = fmt.Errorf("cant create the file: %w", err)
+		return
+	}
 
-	outputPath := filepath.Join(m.snapshotDir, snapshotFile)
 	if strings.TrimSpace(outputPath) == "" {
 		m.saveError = fmt.Errorf("enter an output path")
 		return

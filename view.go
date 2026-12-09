@@ -50,6 +50,13 @@ func (m model) View() tea.View {
 	}
 	fmt.Fprintf(&view, "\n%s\n\n", totalStyle.Render(fmt.Sprintf("Total: %d bytes", total)))
 
+	if m.compareError != nil {
+		fmt.Fprintf(&view, "%s\n\n", errorStyle.Render(m.compareError.Error()))
+	}
+	if m.saveError != nil {
+		fmt.Fprintf(&view, "%s\n\n", errorStyle.Render(m.saveError.Error()))
+	}
+
 	if m.saveMessage != "" {
 		fmt.Fprintf(&view, "%s\n\n", successStyle.Render(m.saveMessage))
 	}
@@ -61,7 +68,6 @@ func (m model) View() tea.View {
 func (m model) compareView() tea.View {
 	var view strings.Builder
 
-	fmt.Fprintln(&view, m.compareError)
 	fmt.Fprintln(&view, titleStyle.Render("Changes since saved snapshot"))
 	fmt.Fprintln(&view, pathStyle.Render("Root: "+m.scanRoot))
 	fmt.Fprintln(&view, "Compared with: "+m.comparisonPath)

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## v0.2.0
+
+### Changed
+
+- Press `s` to save a timestamped JSON snapshot of the original scan root in
+  your snapshot directory. The browser shows the saved path. Saves within the
+  same second get numbered suffixes so you can keep each snapshot.
+- Press `c` to compare a fresh scan with the newest snapshot for the same full
+  scan path, even while browsing a subfolder. If no snapshot matches, the
+  browser shows how to save one.
+
+## v0.1.0
+
 ### Added
 
 - Compare a saved snapshot with a fresh scan of the original root using `c` in

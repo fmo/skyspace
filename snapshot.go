@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -21,6 +22,27 @@ type snapshot struct {
 	Files     []file    `json:"files"`
 }
 
+func nextSnapshotPath(snapshotDir, scanRootName string) (string, error) {
+	snapshotStem := fmt.Sprintf("%s-%s", scanRootName, time.Now().UTC().Format("20060102T150405Z"))
+
+	var filename string
+
+	for suffixNum := 0; ; suffixNum++ {
+		filename = snapshotStem + ".json"
+		if suffixNum > 0 {
+			filename = fmt.Sprintf("%s-%d.json", snapshotStem, suffixNum)
+		}
+
+		_, err := os.Stat(filepath.Join(snapshotDir, filename))
+		if errors.Is(err, os.ErrNotExist) {
+			return filepath.Join(snapshotDir, filename), nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("check snapshot path: %w", err)
+		}
+	}
+}
+
 func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 	outputPath, err := filepath.Abs(outputPath)
 	if err != nil {
@@ -37,7 +59,7 @@ func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 		return fmt.Errorf("cant check if the directory is outside of scan dir: %w", err)
 	}
 	if !outside {
-		return fmt.Errorf("saving directory should be outside the scanning dir")
+		return fmt.Errorf("saving directory should be outside the scanning dir, outputpath: %s", outputPath)
 	}
 
 	tempFile, err := os.CreateTemp(parentDir, "snapshot-*.json")
@@ -76,8 +98,8 @@ func isOutside(outputPath, scanDir string) (bool, error) {
 	return true, nil
 }
 
-func parentExist(outputPath string) (string, error) {
-	parentDir := filepath.Dir(outputPath)
+func parentExist(path string) (string, error) {
+	parentDir := filepath.Dir(path)
 
 	parentInfo, err := os.Stat(parentDir)
 	if err != nil {
@@ -91,10 +113,48 @@ func parentExist(outputPath string) (string, error) {
 	return parentDir, nil
 }
 
-func getSnapshot(snapshotPath string) (*snapshot, error) {
+func getSnapshot(snapshotDir, scanRoot string) (*snapshot, string, error) {
+	entries, err := os.ReadDir(snapshotDir)
+	if err != nil {
+		return nil, "", fmt.Errorf("read snapshot directory: %w", err)
+	}
+
+	prefix := filepath.Base(scanRoot) + "-"
+	var latest *snapshot
+	var latestPath string
+	var readErr error
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.Type().IsRegular() || !strings.HasPrefix(name, prefix) || filepath.Ext(name) != ".json" {
+			continue
+		}
+		path := filepath.Join(snapshotDir, name)
+		ss, err := getSnapshotJSON(path)
+		if err != nil {
+			readErr = fmt.Errorf("load %s: %w", name, err)
+			continue
+		}
+		if ss.Root != scanRoot {
+			continue
+		}
+		if latest == nil || ss.ScannedAt.After(latest.ScannedAt) {
+			latest = ss
+			latestPath = path
+		}
+	}
+	if latest != nil {
+		return latest, latestPath, nil
+	}
+	if readErr != nil {
+		return nil, "", readErr
+	}
+	return nil, "", errors.New("No snapshot for this folder yet. Press s to save one.")
+}
+
+func getSnapshotJSON(snapshotPath string) (*snapshot, error) {
 	contents, err := os.ReadFile(snapshotPath)
 	if err != nil {
-		return nil, fmt.Errorf("read snapshot: %w", err)
+		return nil, fmt.Errorf("read snapshot failure: %w", err)
 	}
 
 	// Pointers distinguish missing/null fields from valid zero-byte files.
@@ -119,7 +179,7 @@ func getSnapshot(snapshotPath string) (*snapshot, error) {
 		return nil, fmt.Errorf("snapshot files must be an array")
 	}
 
-	ss := snapshot{
+	snapshot := snapshot{
 		Root: filepath.Clean(*data.Root), ScannedAt: *data.ScannedAt,
 		Files: make([]file, 0, len(*data.Files)),
 	}
@@ -138,8 +198,8 @@ func getSnapshot(snapshotPath string) (*snapshot, error) {
 			return nil, fmt.Errorf("duplicate snapshot path %q", *record.Path)
 		}
 		seen[*record.Path] = true
-		ss.Files = append(ss.Files, file{Path: *record.Path, Size: *record.Size})
+		snapshot.Files = append(snapshot.Files, file{Path: *record.Path, Size: *record.Size})
 	}
 
-	return &ss, nil
+	return &snapshot, nil
 }

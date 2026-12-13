@@ -1,14 +1,12 @@
 package main
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 )
@@ -115,60 +113,48 @@ func parentExist(path string) (string, error) {
 	return parentDir, nil
 }
 
-func getSnapshotFile(snapshotPath, scanRoot string) (string, error) {
-	scanRootName := filepath.Base(scanRoot)
-	if scanRootName == "" {
-		return "", errors.New("cant get the base for scan root")
-	}
-
-	entries, err := os.ReadDir(snapshotPath)
+func getSnapshot(snapshotDir, scanRoot string) (*snapshot, string, error) {
+	entries, err := os.ReadDir(snapshotDir)
 	if err != nil {
-		return "", fmt.Errorf("cant read files: %w", err)
+		return nil, "", fmt.Errorf("read snapshot directory: %w", err)
 	}
 
-	scanRootList := make([]string, 0)
+	prefix := filepath.Base(scanRoot) + "-"
+	var latest *snapshot
+	var latestPath string
+	var readErr error
 	for _, entry := range entries {
-		if entry.Type().IsRegular() && strings.HasPrefix(entry.Name(), scanRootName+"-") && filepath.Ext(entry.Name()) == ".json" {
-			scanRootList = append(scanRootList, entry.Name())
+		name := entry.Name()
+		if !entry.Type().IsRegular() || !strings.HasPrefix(name, prefix) || filepath.Ext(name) != ".json" {
+			continue
+		}
+		path := filepath.Join(snapshotDir, name)
+		ss, err := getSnapshotJSON(path)
+		if err != nil {
+			readErr = fmt.Errorf("load %s: %w", name, err)
+			continue
+		}
+		if ss.Root != scanRoot {
+			continue
+		}
+		if latest == nil || ss.ScannedAt.After(latest.ScannedAt) {
+			latest = ss
+			latestPath = path
 		}
 	}
-
-	if len(scanRootList) == 0 {
-		return "", errors.New("No snapshot for this folder yet. Press s to save one.")
+	if latest != nil {
+		return latest, latestPath, nil
 	}
-
-	slices.SortFunc(scanRootList, func(list1, list2 string) int {
-		stem := strings.TrimSuffix(list1, filepath.Ext(list1))
-		timestamp := strings.TrimPrefix(stem, scanRootName+"-")
-
-		stem2 := strings.TrimSuffix(list2, filepath.Ext(list2))
-		timestamp2 := strings.TrimPrefix(stem2, scanRootName+"-")
-
-		t1, err := time.Parse("20060102T150405Z", timestamp)
-		if err != nil {
-			return 0
-		}
-		t2, err := time.Parse("20060102T150405Z", timestamp2)
-		if err != nil {
-			return 0
-		}
-
-		return cmp.Compare(t2.Unix(), t1.Unix())
-	})
-
-	return filepath.Join(snapshotPath, scanRootList[0]), nil
+	if readErr != nil {
+		return nil, "", readErr
+	}
+	return nil, "", errors.New("No snapshot for this folder yet. Press s to save one.")
 }
 
-func getSnapshot(snapshotPath, scanRoot string) (*snapshot, error) {
-	var err error
-	snapshotPath, err = getSnapshotFile(snapshotPath, scanRoot)
-	if err != nil {
-		return nil, err
-	}
-
+func getSnapshotJSON(snapshotPath string) (*snapshot, error) {
 	contents, err := os.ReadFile(snapshotPath)
 	if err != nil {
-		return nil, fmt.Errorf("read snapshot: %w", err)
+		return nil, fmt.Errorf("read snapshot failure: %w", err)
 	}
 
 	// Pointers distinguish missing/null fields from valid zero-byte files.
@@ -193,7 +179,7 @@ func getSnapshot(snapshotPath, scanRoot string) (*snapshot, error) {
 		return nil, fmt.Errorf("snapshot files must be an array")
 	}
 
-	ss := snapshot{
+	snapshot := snapshot{
 		Root: filepath.Clean(*data.Root), ScannedAt: *data.ScannedAt,
 		Files: make([]file, 0, len(*data.Files)),
 	}
@@ -212,8 +198,8 @@ func getSnapshot(snapshotPath, scanRoot string) (*snapshot, error) {
 			return nil, fmt.Errorf("duplicate snapshot path %q", *record.Path)
 		}
 		seen[*record.Path] = true
-		ss.Files = append(ss.Files, file{Path: *record.Path, Size: *record.Size})
+		snapshot.Files = append(snapshot.Files, file{Path: *record.Path, Size: *record.Size})
 	}
 
-	return &ss, nil
+	return &snapshot, nil
 }

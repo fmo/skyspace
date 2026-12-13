@@ -17,18 +17,18 @@ const (
 )
 
 type model struct {
-	snapshotDir       string
+	scanRoot          string // Directory opened at startup. Saving and comparing always use this root.
+	currentDir        string // Directory currently shown in the browser.
+	snapshotDir       string // Directory where the snapshots are stored
+	changes           []fileChange
 	state             viewState
 	saveError         error
 	saveMessage       string
-	scanRoot          string
-	currentDir        string
 	list              []Entry
 	browseError       error
 	selected          int
 	compareError      error
 	compareMessage    string
-	changes           []fileChange
 	comparisonPath    string
 	comparisonSavedAt time.Time
 }
@@ -108,41 +108,31 @@ func (m *model) closeComparePrompt() {
 }
 
 func (m *model) compare() {
-	snapshotPath := m.snapshotDir
-	if strings.TrimSpace(snapshotPath) == "" {
+	snapshotDir := m.snapshotDir
+	if strings.TrimSpace(snapshotDir) == "" {
 		m.compareError = fmt.Errorf("enter a snapshot path")
 		return
 	}
-	snapshotPath = filepath.Clean(snapshotPath)
-	ss, err := getSnapshot(snapshotPath, m.scanRoot)
-	if err != nil {
-		m.compareError = err
-		return
-	}
-
+	snapshotDir = filepath.Clean(snapshotDir)
 	scanRoot, err := filepath.Abs(m.scanRoot)
 	if err != nil {
 		m.compareError = fmt.Errorf("cant resolve scan root: %w", err)
 		return
 	}
-	if ss.Root != scanRoot {
-		m.compareError = fmt.Errorf("snapshot root does not match scan root: want %s, got %s", scanRoot, ss.Root)
+	snapshot, snapshotPath, err := getSnapshot(snapshotDir, scanRoot)
+	if err != nil {
+		m.compareError = err
 		return
 	}
-	files, err := CollectFiles(scanRoot, scanRoot)
+	currentFiles, err := CollectFiles(scanRoot, scanRoot)
 	if err != nil {
 		m.compareError = fmt.Errorf("cant collect snapshot: %w", err)
 		return
 	}
 
-	m.changes = compareFiles(ss.Files, files)
-	snapshotPath, err = getSnapshotFile(snapshotPath, scanRoot)
-	if err != nil {
-		m.compareError = fmt.Errorf("cant get snapshot file: %w", err)
-		return
-	}
+	m.changes = compareFiles(snapshot.Files, currentFiles)
 	m.comparisonPath = snapshotPath
-	m.comparisonSavedAt = ss.ScannedAt
+	m.comparisonSavedAt = snapshot.ScannedAt
 	m.compareError = nil
 	m.state = comparing
 }

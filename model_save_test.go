@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,8 +10,9 @@ import (
 	"testing"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"testing/synctest"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 func TestSaveFromSubdirectory(t *testing.T) {
@@ -156,4 +158,60 @@ func TestIncreasingSnapshot(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestDuplicateScanName(t *testing.T) {
+	root := t.TempDir()
+	snapshotDir := t.TempDir()
+
+	scanRoot := filepath.Join(root, "projects")
+
+	if err := os.Mkdir(scanRoot, 0o700); err != nil {
+		t.Fatalf("cant create the folder: %v", err)
+	}
+
+	scanRootShop := filepath.Join(scanRoot, "shop")
+
+	if err := os.Mkdir(scanRootShop, 0o700); err != nil {
+		t.Fatalf("cant create the folder: %v", err)
+	}
+
+	if err := save(filepath.Join(scanRootShop, "a.txt"), 10); err != nil {
+		t.Fatalf("cant save the file: %v", err)
+	}
+
+	m := model{
+		scanRoot:    scanRootShop,
+		snapshotDir: snapshotDir,
+	}
+
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 's'})
+	got := updated.(model)
+
+	scanRoot2 := filepath.Join(root, "docs")
+
+	if err := os.Mkdir(scanRoot2, 0o700); err != nil {
+		t.Fatalf("cant create the folder: %v", err)
+	}
+
+	scanRoot2Shop := filepath.Join(scanRoot2, "shop")
+
+	if err := os.Mkdir(scanRoot2Shop, 0o700); err != nil {
+		t.Fatalf("cant create the folder: %v", err)
+	}
+
+	if err := save(filepath.Join(scanRoot2Shop, "b.txt"), 3); err != nil {
+		t.Fatalf("cant save the file: %v", err)
+	}
+
+	m2 := model{
+		scanRoot:    scanRoot2Shop,
+		snapshotDir: snapshotDir,
+	}
+
+	m2.Update(tea.KeyPressMsg{Code: 's'})
+
+	updated, _ = got.Update(tea.KeyPressMsg{Code: 'c'})
+	got = updated.(model)
+	fmt.Println(got.View().Content)
 }

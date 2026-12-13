@@ -21,10 +21,10 @@ Entries are sorted largest first. Folder sizes add up the lengths of regular fil
 
 ## Comparing snapshots
 
-1. Press `s`, enter a JSON path outside the scanned folder, and press Enter. The parent folder must already exist.
-2. Later, open SkySpace on the same scan root. Press `c`, enter the saved path, and press Enter.
-3. Review the changed files and their size differences in bytes. Press Esc to return to browsing.
+1. Press `s` to save a timestamped JSON snapshot. SkySpace shows the saved file’s path.
+2. After files change, press `c` to compare a fresh scan with the newest snapshot for that exact scan root.
+3. Review the changes in bytes. Press Esc to return to browsing.
 
-Saving and comparing always scan the entire original root, even when you're browsing a subfolder. Relative snapshot paths start in the working directory shown in the prompt.
+Both keys use the folder you opened SkySpace with, even while you browse a subfolder. You can reopen that folder in a later session to compare again.
 
 See the [changelog](CHANGELOG.md) for release details.

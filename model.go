@@ -119,7 +119,7 @@ func (m *model) compare() {
 		m.compareError = fmt.Errorf("cant resolve scan root: %w", err)
 		return
 	}
-	snapshot, snapshotPath, err := getSnapshot(snapshotDir, scanRoot)
+	snapshot, snapshotPath, err := latestSnapshotForRoot(snapshotDir, scanRoot)
 	if err != nil {
 		m.compareError = err
 		return

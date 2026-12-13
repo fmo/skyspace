@@ -26,7 +26,7 @@ func TestGetSnapshotRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, _, err := getSnapshot(snapshotDir, root)
+		got, _, err := latestSnapshotForRoot(snapshotDir, root)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +78,7 @@ func TestGetSnapshotInvalidFields(t *testing.T) {
 			if err := os.WriteFile(input, contents, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := getSnapshot(snapshotDir, dir); err == nil {
+			if _, _, err := latestSnapshotForRoot(snapshotDir, dir); err == nil {
 				t.Fatal("expected invalid snapshot to be rejected")
 			}
 		})
@@ -94,12 +94,12 @@ func TestGetSnapshotInvalidDocument(t *testing.T) {
 			if err := os.WriteFile(input, []byte(contents), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := getSnapshot(snapshotDir, root); err == nil {
+			if _, _, err := latestSnapshotForRoot(snapshotDir, root); err == nil {
 				t.Fatal("expected invalid document to be rejected")
 			}
 		})
 	}
-	if _, _, err := getSnapshot(filepath.Join(root, "missing"), root); err == nil {
+	if _, _, err := latestSnapshotForRoot(filepath.Join(root, "missing"), root); err == nil {
 		t.Fatal("expected missing snapshot directory error")
 	}
 }
@@ -123,7 +123,7 @@ func TestGetSnapshotNewestForRoot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ss, path, err := getSnapshot(dir, root)
+	ss, path, err := latestSnapshotForRoot(dir, root)
 	if err != nil {
 		t.Fatal(err)
 	}

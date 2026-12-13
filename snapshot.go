@@ -113,7 +113,7 @@ func parentExist(path string) (string, error) {
 	return parentDir, nil
 }
 
-func getSnapshot(snapshotDir, scanRoot string) (*snapshot, string, error) {
+func latestSnapshotForRoot(snapshotDir, scanRoot string) (*snapshot, string, error) {
 	entries, err := os.ReadDir(snapshotDir)
 	if err != nil {
 		return nil, "", fmt.Errorf("read snapshot directory: %w", err)

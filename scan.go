@@ -8,9 +8,9 @@ import (
 	"slices"
 )
 
-// CollectFiles returns regular-file records sorted by path relative to base.
-func CollectFiles(base, dir string) ([]file, error) {
-	files, err := ScanFiles(base, dir)
+// CollectFiles returns all regular files under startDir, sorted by their paths relative to scanRoot.
+func CollectFiles(scanRoot string) ([]file, error) {
+	files, err := ScanFiles(scanRoot, scanRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -20,7 +20,7 @@ func CollectFiles(base, dir string) ([]file, error) {
 	return files, nil
 }
 
-func ScanFiles(base, currentDir string) ([]file, error) {
+func ScanFiles(scanRoot, currentDir string) ([]file, error) {
 	files := []file{}
 
 	entries, err := os.ReadDir(currentDir)
@@ -34,18 +34,18 @@ func ScanFiles(base, currentDir string) ([]file, error) {
 		}
 		if entry.IsDir() {
 			childDir := filepath.Join(currentDir, entry.Name())
-			resp, err := ScanFiles(base, childDir)
+			childFiles, err := ScanFiles(scanRoot, childDir)
 			if err != nil {
 				return files, err
 			}
-			files = append(files, resp...)
+			files = append(files, childFiles...)
 			continue
 		}
 		fileInfo, err := entry.Info()
 		if err != nil {
 			return files, fmt.Errorf("cant get the file info: %w", err)
 		}
-		rel, err := filepath.Rel(base, currentDir)
+		rel, err := filepath.Rel(scanRoot, currentDir)
 		if err != nil {
 			return files, err
 		}
@@ -55,7 +55,7 @@ func ScanFiles(base, currentDir string) ([]file, error) {
 	return files, nil
 }
 
-func Scan(currentDir string) (int64, error) {
+func DirectorySize(currentDir string) (int64, error) {
 	var totalSize int64
 
 	entries, err := os.ReadDir(currentDir)
@@ -69,7 +69,7 @@ func Scan(currentDir string) (int64, error) {
 		}
 		if entry.IsDir() {
 			childDir := filepath.Join(currentDir, entry.Name())
-			subTotalSize, err := Scan(childDir)
+			subTotalSize, err := DirectorySize(childDir)
 			if err != nil {
 				return 0, err
 			}

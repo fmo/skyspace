@@ -27,7 +27,7 @@ func TestSaveSnapshot(t *testing.T) {
 		}
 	}
 
-	files, err := CollectFiles(scanDir, scanDir)
+	files, err := CollectFiles(scanDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestSaveSnapshotEmptyFiles(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			files, err := CollectFiles(scanDir, scanDir)
+			files, err := CollectFiles(scanDir)
 			if err != nil {
 				t.Fatal(err)
 			}

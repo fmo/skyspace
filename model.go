@@ -124,7 +124,7 @@ func (m *model) compare() {
 		m.compareError = err
 		return
 	}
-	currentFiles, err := CollectFiles(scanRoot, scanRoot)
+	currentFiles, err := CollectFiles(scanRoot)
 	if err != nil {
 		m.compareError = fmt.Errorf("cant collect snapshot: %w", err)
 		return
@@ -156,7 +156,7 @@ func (m *model) submitSnapshot() {
 	}
 
 	snapshotPath = filepath.Clean(snapshotPath)
-	files, err := CollectFiles(m.scanRoot, m.scanRoot)
+	files, err := CollectFiles(m.scanRoot)
 	if err != nil {
 		m.saveError = fmt.Errorf("cant collect snapshot: %w", err)
 		return

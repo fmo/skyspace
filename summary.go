@@ -8,9 +8,9 @@ import (
 )
 
 type Entry struct {
-	name string
-	kind string
-	size int64
+	name      string
+	kind      string
+	sizeBytes int64
 }
 
 // SummarizeDirectory lists the immediate files and folders in dir, largest first.
@@ -31,18 +31,18 @@ func SummarizeDirectory(dir string) ([]Entry, error) {
 			if err != nil {
 				return []Entry{}, err
 			}
-			list = append(list, Entry{name: entry.Name(), size: fileInfo.Size(), kind: "file"})
+			list = append(list, Entry{name: entry.Name(), sizeBytes: fileInfo.Size(), kind: "file"})
 			continue
 		}
-		total, err := Scan(filepath.Join(dir, entry.Name()))
+		total, err := DirectorySize(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			return []Entry{}, err
 		}
-		list = append(list, Entry{name: entry.Name(), size: total, kind: "folder"})
+		list = append(list, Entry{name: entry.Name(), sizeBytes: total, kind: "folder"})
 	}
 
 	slices.SortFunc(list, func(x, y Entry) int {
-		if order := cmp.Compare(y.size, x.size); order != 0 {
+		if order := cmp.Compare(y.sizeBytes, x.sizeBytes); order != 0 {
 			return order
 		}
 		return cmp.Compare(x.name, y.name)

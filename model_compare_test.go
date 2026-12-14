@@ -56,7 +56,7 @@ func TestCompareRetriesAfterSnapshotAppears(t *testing.T) {
 
 func TestComparisonResultsControls(t *testing.T) {
 	original := model{scanRoot: "/root", currentDir: "/root/sub/deep", selected: 1,
-		list: []Entry{{name: "a.txt", size: 3}, {name: "b.txt", size: 5}}}
+		list: []Entry{{name: "a.txt", sizeBytes: 3}, {name: "b.txt", sizeBytes: 5}}}
 	m := original
 	m.state = comparing
 	m.changes = []fileChange{{Path: "new.txt", Status: changeAdded, AfterSize: 3, Delta: 3}}

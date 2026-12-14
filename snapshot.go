@@ -44,13 +44,13 @@ func nextSnapshotPath(snapshotDir, scanRootName string) (string, error) {
 	}
 }
 
-func saveSnapshot(outputPath, scanDir string, data snapshot) error {
-	outputPath, err := filepath.Abs(outputPath)
+func saveSnapshot(snapshotPath, scanDir string, snapshot snapshot) error {
+	snapshotPath, err := filepath.Abs(snapshotPath)
 	if err != nil {
 		return fmt.Errorf("cant get the absoulute path for the saving directory: %w", err)
 	}
 
-	parentDir, err := parentExist(outputPath)
+	parentDir, err := parentExist(snapshotPath)
 	if err != nil {
 		return fmt.Errorf("parent directory should exist: %w", err)
 	}
@@ -60,7 +60,7 @@ func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 		return fmt.Errorf("cant check if the directory is outside of scan dir: %w", err)
 	}
 	if !outside {
-		return fmt.Errorf("saving directory should be outside the scanning dir, outputpath: %s", outputPath)
+		return fmt.Errorf("saving directory should be outside the scanning dir, outputpath: %s", snapshotPath)
 	}
 
 	tempFile, err := os.CreateTemp(parentDir, "snapshot-*.json")
@@ -71,7 +71,7 @@ func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 	defer os.Remove(tempFile.Name())
 
 	jsonEncoder := json.NewEncoder(tempFile)
-	if err := jsonEncoder.Encode(&data); err != nil {
+	if err := jsonEncoder.Encode(&snapshot); err != nil {
 		return fmt.Errorf("cant encode summary: %w", err)
 	}
 
@@ -79,7 +79,7 @@ func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 		return fmt.Errorf("cant close the tmp file: %w", err)
 	}
 
-	if err := os.Rename(tempFile.Name(), outputPath); err != nil {
+	if err := os.Rename(tempFile.Name(), snapshotPath); err != nil {
 		return fmt.Errorf("cant rename the snapshot: %w", err)
 	}
 

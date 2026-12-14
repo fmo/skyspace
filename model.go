@@ -144,30 +144,30 @@ func (m *model) submitSnapshot() {
 		return
 	}
 
-	outputPath, err := nextSnapshotPath(m.snapshotDir, scanRootName)
+	snapshotPath, err := nextSnapshotPath(m.snapshotDir, scanRootName)
 	if err != nil {
 		m.saveError = fmt.Errorf("cant create the file: %w", err)
 		return
 	}
 
-	if strings.TrimSpace(outputPath) == "" {
+	if strings.TrimSpace(snapshotPath) == "" {
 		m.saveError = fmt.Errorf("enter an output path")
 		return
 	}
 
-	outputPath = filepath.Clean(outputPath)
+	snapshotPath = filepath.Clean(snapshotPath)
 	files, err := CollectFiles(m.scanRoot, m.scanRoot)
 	if err != nil {
 		m.saveError = fmt.Errorf("cant collect snapshot: %w", err)
 		return
 	}
-	if err := saveSnapshot(outputPath, m.scanRoot, snapshot{
+	if err := saveSnapshot(snapshotPath, m.scanRoot, snapshot{
 		Root: m.scanRoot, ScannedAt: time.Now().UTC(), Files: files,
 	}); err != nil {
 		m.saveError = err
 		return
 	}
-	m.saveMessage = "Snapshot saved: " + outputPath
+	m.saveMessage = "Snapshot saved: " + snapshotPath
 }
 
 // navigate replaces the current directory only after it has been read successfully.

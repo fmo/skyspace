@@ -45,7 +45,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.state == comparing {
 			switch key.String() {
 			case "esc":
-				m.closeComparePrompt()
+				m.closeComparison()
 				m.changes = nil
 				m.comparisonPath = ""
 				m.comparisonSavedAt = time.Time{}
@@ -64,7 +64,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.compareError = nil
 			m.saveMessage = ""
 			m.saveError = nil
-			m.submitSnapshot()
+			m.saveSnapshot()
 			m.state = browsing
 			return m, nil
 		case "down":
@@ -102,7 +102,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *model) closeComparePrompt() {
+func (m *model) closeComparison() {
 	m.state = browsing
 	m.compareError = nil
 }
@@ -137,7 +137,7 @@ func (m *model) compare() {
 	m.state = comparing
 }
 
-func (m *model) submitSnapshot() {
+func (m *model) saveSnapshot() {
 	scanRootName := filepath.Base(m.scanRoot)
 	if scanRootName == "" {
 		m.saveError = fmt.Errorf("need the scan root")
@@ -156,11 +156,13 @@ func (m *model) submitSnapshot() {
 	}
 
 	snapshotPath = filepath.Clean(snapshotPath)
+
 	files, err := CollectFiles(m.scanRoot)
 	if err != nil {
 		m.saveError = fmt.Errorf("cant collect snapshot: %w", err)
 		return
 	}
+
 	if err := saveSnapshot(snapshotPath, m.scanRoot, snapshot{
 		Root: m.scanRoot, ScannedAt: time.Now().UTC(), Files: files,
 	}); err != nil {

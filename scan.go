@@ -8,7 +8,7 @@ import (
 	"slices"
 )
 
-// CollectFiles returns all regular files under startDir, sorted by their paths relative to scanRoot.
+// CollectFiles returns regular files under scanRoot, sorted by relative path
 func CollectFiles(scanRoot string) ([]file, error) {
 	files, err := ScanFiles(scanRoot, scanRoot)
 	if err != nil {

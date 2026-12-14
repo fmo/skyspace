@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,7 +27,7 @@ func TestSaveSnapshot(t *testing.T) {
 		}
 	}
 
-	files, err := CollectFiles(scanDir, scanDir)
+	files, err := CollectFiles(scanDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,54 +80,71 @@ func TestSaveSnapshot(t *testing.T) {
 	}
 }
 
-func TestSaveSnapshotFailurePreservesDestination(t *testing.T) {
-	for _, failure := range []string{"encoding", "rename"} {
-		t.Run(failure, func(t *testing.T) {
-			dir := t.TempDir()
-			scanDir := filepath.Join(dir, "root")
-			if err := os.Mkdir(scanDir, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			outputPath := filepath.Join(dir, "saved.json")
-			preservedPath := outputPath
-			data := snapshot{Root: scanDir, ScannedAt: time.Now().UTC(), Files: []file{}}
-			if failure == "encoding" {
-				// time.Time rejects years outside the JSON timestamp range.
-				data.ScannedAt = time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)
-			} else {
-				// A file cannot replace a nonempty directory during rename.
-				if err := os.Mkdir(outputPath, 0o700); err != nil {
-					t.Fatal(err)
-				}
-				preservedPath = filepath.Join(outputPath, "previous.json")
-			}
-			previous := []byte(`{"previous":"snapshot"}`)
-			if err := os.WriteFile(preservedPath, previous, 0o600); err != nil {
-				t.Fatal(err)
-			}
+func TestSaveSnapshotEncodingFailurePreservesExistingFile(t *testing.T) {
+	scanRoot := t.TempDir()
+	snapshotDir := t.TempDir()
+	snapshotPath := filepath.Join(snapshotDir, "saved.json")
+	const original = `{"previous":"snapshot"}`
+	if err := os.WriteFile(snapshotPath, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
-			if err := saveSnapshot(outputPath, scanDir, data); err == nil {
-				t.Fatal("expected save failure")
-			}
-			got, err := os.ReadFile(preservedPath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(got) != string(previous) {
-				t.Errorf("previous contents changed: got %q, want %q", got, previous)
-			}
-			entries, err := os.ReadDir(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var names []string
-			for _, entry := range entries {
-				names = append(names, entry.Name())
-			}
-			if !slices.Equal(names, []string{"root", "saved.json"}) {
-				t.Errorf("unexpected files after failure (temporary file leaked): %v", names)
-			}
-		})
+	// The year 10000 cannot be encoded as a JSON timestamp.
+	data := snapshot{Root: scanRoot, ScannedAt: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)}
+	err := saveSnapshot(snapshotPath, scanRoot, data)
+	var encodingError *json.MarshalerError
+	if !errors.As(err, &encodingError) {
+		t.Fatalf("expected an encoding error, got %v", err)
+	}
+
+	got, err := os.ReadFile(snapshotPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != original {
+		t.Errorf("existing snapshot changed: got %q, want %q", got, original)
+	}
+	checkOnlySavedEntry(t, snapshotDir)
+}
+
+func TestSaveSnapshotPreservesExistingDirectory(t *testing.T) {
+	scanRoot := t.TempDir()
+	snapshotDir := t.TempDir()
+	snapshotPath := filepath.Join(snapshotDir, "saved.json")
+	if err := os.Mkdir(snapshotPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	existingFile := filepath.Join(snapshotPath, "existing.json")
+	const original = `{"existing":true}`
+	if err := os.WriteFile(existingFile, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	data := snapshot{Root: scanRoot, ScannedAt: time.Now().UTC(), Files: []file{}}
+	err := saveSnapshot(snapshotPath, scanRoot, data)
+	var renameError *os.LinkError
+	if !errors.As(err, &renameError) || renameError.Op != "rename" {
+		t.Fatalf("expected a rename error, got %v", err)
+	}
+
+	got, err := os.ReadFile(existingFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != original {
+		t.Errorf("file inside directory changed: got %q, want %q", got, original)
+	}
+	checkOnlySavedEntry(t, snapshotDir)
+}
+
+func checkOnlySavedEntry(t *testing.T, snapshotDir string) {
+	t.Helper()
+	entries, err := os.ReadDir(snapshotDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "saved.json" {
+		t.Errorf("expected only saved.json after failure, got %v", entries)
 	}
 }
 
@@ -189,7 +207,7 @@ func TestSaveSnapshotEmptyFiles(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			files, err := CollectFiles(scanDir, scanDir)
+			files, err := CollectFiles(scanDir)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -130,7 +130,7 @@ func TestEnteringFoldersInTheList(t *testing.T) {
 	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := updated.(model)
 
-	want := []Entry{{name: "b.txt", size: 3, kind: "file"}}
+	want := []Entry{{name: "b.txt", sizeBytes: 3, kind: "file"}}
 
 	if !reflect.DeepEqual(want, got.list) {
 		t.Fatalf("result and list are not matching, want: %v, got: %v", want, got.list)
@@ -438,7 +438,7 @@ func TestNavigationFailureAndRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			m := model{scanRoot: root, currentDir: root, selected: 1,
-				list: []Entry{{name: "file.txt", kind: "file", size: 9},
+				list: []Entry{{name: "file.txt", kind: "file", sizeBytes: 9},
 					{name: "child", kind: "folder"}}}
 			missing := child
 			if key == tea.KeyBackspace {

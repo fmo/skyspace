@@ -27,9 +27,9 @@ func TestSummary(t *testing.T) {
 	}
 
 	want := []Entry{
-		{name: "sub", kind: "folder", size: 5},
-		{name: "a.txt", kind: "file", size: 3},
-		{name: "empty", kind: "folder", size: 0},
+		{name: "sub", kind: "folder", sizeBytes: 5},
+		{name: "a.txt", kind: "file", sizeBytes: 3},
+		{name: "empty", kind: "folder", sizeBytes: 0},
 	}
 	result, err := SummarizeDirectory(dir)
 	if err != nil {
@@ -66,10 +66,10 @@ func TestSummarySameSize(t *testing.T) {
 	}
 
 	want := []Entry{
-		{name: "sub", kind: "folder", size: 5},
-		{name: "a.txt", kind: "file", size: 3},
-		{name: "b.txt", kind: "file", size: 3},
-		{name: "empty", kind: "folder", size: 0},
+		{name: "sub", kind: "folder", sizeBytes: 5},
+		{name: "a.txt", kind: "file", sizeBytes: 3},
+		{name: "b.txt", kind: "file", sizeBytes: 3},
+		{name: "empty", kind: "folder", sizeBytes: 0},
 	}
 	result, err := SummarizeDirectory(dir)
 	if err != nil {

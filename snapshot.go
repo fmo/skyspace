@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -43,23 +44,23 @@ func nextSnapshotPath(snapshotDir, scanRootName string) (string, error) {
 	}
 }
 
-func saveSnapshot(outputPath, scanDir string, data snapshot) error {
-	outputPath, err := filepath.Abs(outputPath)
+func saveSnapshot(snapshotPath, scanRoot string, snapshot snapshot) error {
+	snapshotPath, err := filepath.Abs(snapshotPath)
 	if err != nil {
 		return fmt.Errorf("cant get the absoulute path for the saving directory: %w", err)
 	}
 
-	parentDir, err := parentExist(outputPath)
+	parentDir, err := existingParentDir(snapshotPath)
 	if err != nil {
 		return fmt.Errorf("parent directory should exist: %w", err)
 	}
 
-	outside, err := isOutside(parentDir, scanDir)
+	outside, err := isOutsideScanRoot(parentDir, scanRoot)
 	if err != nil {
 		return fmt.Errorf("cant check if the directory is outside of scan dir: %w", err)
 	}
 	if !outside {
-		return fmt.Errorf("saving directory should be outside the scanning dir, outputpath: %s", outputPath)
+		return fmt.Errorf("saving directory should be outside the scanning dir, outputpath: %s", snapshotPath)
 	}
 
 	tempFile, err := os.CreateTemp(parentDir, "snapshot-*.json")
@@ -70,7 +71,7 @@ func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 	defer os.Remove(tempFile.Name())
 
 	jsonEncoder := json.NewEncoder(tempFile)
-	if err := jsonEncoder.Encode(&data); err != nil {
+	if err := jsonEncoder.Encode(&snapshot); err != nil {
 		return fmt.Errorf("cant encode summary: %w", err)
 	}
 
@@ -78,39 +79,11 @@ func saveSnapshot(outputPath, scanDir string, data snapshot) error {
 		return fmt.Errorf("cant close the tmp file: %w", err)
 	}
 
-	if err := os.Rename(tempFile.Name(), outputPath); err != nil {
+	if err := os.Rename(tempFile.Name(), snapshotPath); err != nil {
 		return fmt.Errorf("cant rename the snapshot: %w", err)
 	}
 
 	return nil
-}
-
-func isOutside(outputPath, scanDir string) (bool, error) {
-	rel, err := filepath.Rel(scanDir, outputPath)
-	if err != nil {
-		return false, fmt.Errorf("cant get the rel of the directories: %w", err)
-	}
-
-	if rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return false, nil
-	}
-
-	return true, nil
-}
-
-func parentExist(path string) (string, error) {
-	parentDir := filepath.Dir(path)
-
-	parentInfo, err := os.Stat(parentDir)
-	if err != nil {
-		return "", err
-	}
-
-	if !parentInfo.IsDir() {
-		return "", fmt.Errorf("parent has to be a directory")
-	}
-
-	return parentDir, nil
 }
 
 func latestSnapshotForRoot(snapshotDir, scanRoot string) (*snapshot, string, error) {
@@ -129,16 +102,16 @@ func latestSnapshotForRoot(snapshotDir, scanRoot string) (*snapshot, string, err
 			continue
 		}
 		path := filepath.Join(snapshotDir, name)
-		ss, err := getSnapshotJSON(path)
+		snapshot, err := readSnapshot(path)
 		if err != nil {
 			readErr = fmt.Errorf("load %s: %w", name, err)
 			continue
 		}
-		if ss.Root != scanRoot {
+		if snapshot.Root != scanRoot {
 			continue
 		}
-		if latest == nil || ss.ScannedAt.After(latest.ScannedAt) {
-			latest = ss
+		if latest == nil || snapshot.ScannedAt.After(latest.ScannedAt) {
+			latest = snapshot
 			latestPath = path
 		}
 	}
@@ -151,13 +124,12 @@ func latestSnapshotForRoot(snapshotDir, scanRoot string) (*snapshot, string, err
 	return nil, "", errors.New("No snapshot for this folder yet. Press s to save one.")
 }
 
-func getSnapshotJSON(snapshotPath string) (*snapshot, error) {
+func readSnapshot(snapshotPath string) (*snapshot, error) {
 	contents, err := os.ReadFile(snapshotPath)
 	if err != nil {
 		return nil, fmt.Errorf("read snapshot failure: %w", err)
 	}
 
-	// Pointers distinguish missing/null fields from valid zero-byte files.
 	var data struct {
 		Root      *string    `json:"root"`
 		ScannedAt *time.Time `json:"scanned_at"`
@@ -202,4 +174,59 @@ func getSnapshotJSON(snapshotPath string) (*snapshot, error) {
 	}
 
 	return &snapshot, nil
+}
+
+func defaultSnapshotDir() (string, error) {
+	var base string
+
+	switch runtime.GOOS {
+	case "darwin":
+		dir, err := os.UserConfigDir()
+		if err != nil {
+			return "", err
+		}
+		base = dir
+	case "linux":
+		base = os.Getenv("XDG_DATA_HOME")
+		if !filepath.IsAbs(base) {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return "", err
+			}
+
+			base = filepath.Join(home, ".local", "share")
+		}
+	default:
+		return "", fmt.Errorf("unsupported OS: %s", runtime.GOOS)
+	}
+
+	return filepath.Join(base, "skyspace", "snapshots"), nil
+}
+
+func existingParentDir(path string) (string, error) {
+	parentDir := filepath.Dir(path)
+
+	parentInfo, err := os.Stat(parentDir)
+	if err != nil {
+		return "", err
+	}
+
+	if !parentInfo.IsDir() {
+		return "", fmt.Errorf("parent has to be a directory")
+	}
+
+	return parentDir, nil
+}
+
+func isOutsideScanRoot(path, scanRoot string) (bool, error) {
+	rel, err := filepath.Rel(scanRoot, path)
+	if err != nil {
+		return false, fmt.Errorf("cant get the rel of the directories: %w", err)
+	}
+
+	if rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false, nil
+	}
+
+	return true, nil
 }

@@ -34,7 +34,7 @@ func TestScan(t *testing.T) {
 		t.Fatalf("cant save txt: %v", err)
 	}
 
-	total, err := Scan(dir)
+	total, err := DirectorySize(dir)
 	if err != nil {
 		t.Fatalf("cant scan dir: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestMetaDataNotCounted(t *testing.T) {
 		t.Fatalf("cant crete files: %v", err)
 	}
 
-	total, err := Scan(dir)
+	total, err := DirectorySize(dir)
 	if err != nil {
 		t.Errorf("cant scan the files: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestSymbolinkFilesNotCounted(t *testing.T) {
 		t.Fatalf("cant create the symbolink: %v", err)
 	}
 
-	total, err := Scan(filepath.Join(dir, "sub"))
+	total, err := DirectorySize(filepath.Join(dir, "sub"))
 	if err != nil {
 		t.Fatalf("total bytes cant be calculated: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestSymbolinkFilesNotCounted(t *testing.T) {
 }
 
 func TestMissingPath(t *testing.T) {
-	_, err := Scan(filepath.Join(t.TempDir(), "sub"))
+	_, err := DirectorySize(filepath.Join(t.TempDir(), "sub"))
 	if err == nil {
 		t.Fatalf("should have error, due to lacking a path")
 	}
@@ -108,7 +108,7 @@ func TestFilePathShouldNotBeGiven(t *testing.T) {
 		t.Fatalf("cant save a file: %v", err)
 	}
 
-	_, err := Scan(filepath.Join(dir, "sub", "a.txt"))
+	_, err := DirectorySize(filepath.Join(dir, "sub", "a.txt"))
 	if err == nil {
 		t.Fatalf("error should be thrown")
 	}

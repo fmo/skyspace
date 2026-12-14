@@ -24,7 +24,7 @@ func (m model) View() tea.View {
 	for _, entry := range m.list {
 		nameWidth = max(nameWidth, lipgloss.Width(entry.name))
 		kindWidth = max(kindWidth, lipgloss.Width(entry.kind))
-		sizeWidth = max(sizeWidth, len(strconv.FormatInt(entry.size, 10)))
+		sizeWidth = max(sizeWidth, len(strconv.FormatInt(entry.sizeBytes, 10)))
 	}
 	if len(m.list) > 0 {
 		header := fmt.Sprintf("  %s  %s  %*s", padColumn("Name", nameWidth), padColumn("Type", kindWidth), sizeWidth, "Bytes")
@@ -32,12 +32,12 @@ func (m model) View() tea.View {
 		fmt.Fprintln(&view, mutedStyle.Render("  "+strings.Repeat("─", nameWidth+kindWidth+sizeWidth+4)))
 	}
 	for index, entity := range m.list {
-		total += entity.size
+		total += entity.sizeBytes
 		marker := " "
 		if index == m.selected {
 			marker = ">"
 		}
-		row := fmt.Sprintf("%s %s  %s  %*d", marker, padColumn(entity.name, nameWidth), padColumn(entity.kind, kindWidth), sizeWidth, entity.size)
+		row := fmt.Sprintf("%s %s  %s  %*d", marker, padColumn(entity.name, nameWidth), padColumn(entity.kind, kindWidth), sizeWidth, entity.sizeBytes)
 		if index == m.selected {
 			row = selectedStyle.Render(row)
 		} else if entity.kind == "folder" {

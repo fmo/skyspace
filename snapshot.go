@@ -44,18 +44,18 @@ func nextSnapshotPath(snapshotDir, scanRootName string) (string, error) {
 	}
 }
 
-func saveSnapshot(snapshotPath, scanDir string, snapshot snapshot) error {
+func saveSnapshot(snapshotPath, scanRoot string, snapshot snapshot) error {
 	snapshotPath, err := filepath.Abs(snapshotPath)
 	if err != nil {
 		return fmt.Errorf("cant get the absoulute path for the saving directory: %w", err)
 	}
 
-	parentDir, err := parentExist(snapshotPath)
+	parentDir, err := existingParentDir(snapshotPath)
 	if err != nil {
 		return fmt.Errorf("parent directory should exist: %w", err)
 	}
 
-	outside, err := isOutside(parentDir, scanDir)
+	outside, err := isOutsideScanRoot(parentDir, scanRoot)
 	if err != nil {
 		return fmt.Errorf("cant check if the directory is outside of scan dir: %w", err)
 	}
@@ -86,34 +86,6 @@ func saveSnapshot(snapshotPath, scanDir string, snapshot snapshot) error {
 	return nil
 }
 
-func isOutside(outputPath, scanDir string) (bool, error) {
-	rel, err := filepath.Rel(scanDir, outputPath)
-	if err != nil {
-		return false, fmt.Errorf("cant get the rel of the directories: %w", err)
-	}
-
-	if rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return false, nil
-	}
-
-	return true, nil
-}
-
-func parentExist(path string) (string, error) {
-	parentDir := filepath.Dir(path)
-
-	parentInfo, err := os.Stat(parentDir)
-	if err != nil {
-		return "", err
-	}
-
-	if !parentInfo.IsDir() {
-		return "", fmt.Errorf("parent has to be a directory")
-	}
-
-	return parentDir, nil
-}
-
 func latestSnapshotForRoot(snapshotDir, scanRoot string) (*snapshot, string, error) {
 	entries, err := os.ReadDir(snapshotDir)
 	if err != nil {
@@ -130,16 +102,16 @@ func latestSnapshotForRoot(snapshotDir, scanRoot string) (*snapshot, string, err
 			continue
 		}
 		path := filepath.Join(snapshotDir, name)
-		ss, err := readSnapshot(path)
+		snapshot, err := readSnapshot(path)
 		if err != nil {
 			readErr = fmt.Errorf("load %s: %w", name, err)
 			continue
 		}
-		if ss.Root != scanRoot {
+		if snapshot.Root != scanRoot {
 			continue
 		}
-		if latest == nil || ss.ScannedAt.After(latest.ScannedAt) {
-			latest = ss
+		if latest == nil || snapshot.ScannedAt.After(latest.ScannedAt) {
+			latest = snapshot
 			latestPath = path
 		}
 	}
@@ -229,4 +201,32 @@ func defaultSnapshotDir() (string, error) {
 	}
 
 	return filepath.Join(base, "skyspace", "snapshots"), nil
+}
+
+func existingParentDir(path string) (string, error) {
+	parentDir := filepath.Dir(path)
+
+	parentInfo, err := os.Stat(parentDir)
+	if err != nil {
+		return "", err
+	}
+
+	if !parentInfo.IsDir() {
+		return "", fmt.Errorf("parent has to be a directory")
+	}
+
+	return parentDir, nil
+}
+
+func isOutsideScanRoot(path, scanRoot string) (bool, error) {
+	rel, err := filepath.Rel(scanRoot, path)
+	if err != nil {
+		return false, fmt.Errorf("cant get the rel of the directories: %w", err)
+	}
+
+	if rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false, nil
+	}
+
+	return true, nil
 }

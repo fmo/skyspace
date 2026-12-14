@@ -130,7 +130,7 @@ func latestSnapshotForRoot(snapshotDir, scanRoot string) (*snapshot, string, err
 			continue
 		}
 		path := filepath.Join(snapshotDir, name)
-		ss, err := getSnapshotJSON(path)
+		ss, err := readSnapshot(path)
 		if err != nil {
 			readErr = fmt.Errorf("load %s: %w", name, err)
 			continue
@@ -152,13 +152,12 @@ func latestSnapshotForRoot(snapshotDir, scanRoot string) (*snapshot, string, err
 	return nil, "", errors.New("No snapshot for this folder yet. Press s to save one.")
 }
 
-func getSnapshotJSON(snapshotPath string) (*snapshot, error) {
+func readSnapshot(snapshotPath string) (*snapshot, error) {
 	contents, err := os.ReadFile(snapshotPath)
 	if err != nil {
 		return nil, fmt.Errorf("read snapshot failure: %w", err)
 	}
 
-	// Pointers distinguish missing/null fields from valid zero-byte files.
 	var data struct {
 		Root      *string    `json:"root"`
 		ScannedAt *time.Time `json:"scanned_at"`

@@ -23,65 +23,60 @@ func CollectFiles(scanRoot string) ([]file, error) {
 func ScanFiles(scanRoot, currentDir string) ([]file, error) {
 	files := []file{}
 
-	entries, err := os.ReadDir(currentDir)
-	if err != nil {
-		return files, err
-	}
+	if err := walkRegularFiles(currentDir, func(path string, size int64) error {
+		rel, err := filepath.Rel(scanRoot, path)
+		if err != nil {
+			return err
+		}
 
-	for _, entry := range entries {
-		if !entry.Type().IsRegular() && !entry.IsDir() {
-			continue
-		}
-		if entry.IsDir() {
-			childDir := filepath.Join(currentDir, entry.Name())
-			childFiles, err := ScanFiles(scanRoot, childDir)
-			if err != nil {
-				return files, err
-			}
-			files = append(files, childFiles...)
-			continue
-		}
-		fileInfo, err := entry.Info()
-		if err != nil {
-			return files, fmt.Errorf("cant get the file info: %w", err)
-		}
-		rel, err := filepath.Rel(scanRoot, currentDir)
-		if err != nil {
-			return files, err
-		}
-		files = append(files, file{Path: filepath.ToSlash(filepath.Join(rel, fileInfo.Name())), Size: fileInfo.Size()})
+		files = append(files, file{Path: filepath.ToSlash(rel), Size: size})
+
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 
 	return files, nil
 }
 
 func DirectorySize(currentDir string) (int64, error) {
-	var totalSize int64
+	var total int64
 
-	entries, err := os.ReadDir(currentDir)
-	if err != nil {
+	if err := walkRegularFiles(currentDir, func(_ string, size int64) error {
+		total += size
+		return nil
+	}); err != nil {
 		return 0, err
 	}
 
-	for _, entry := range entries {
-		if !entry.Type().IsRegular() && !entry.IsDir() {
-			continue
-		}
-		if entry.IsDir() {
-			childDir := filepath.Join(currentDir, entry.Name())
-			subTotalSize, err := DirectorySize(childDir)
-			if err != nil {
-				return 0, err
-			}
-			totalSize += subTotalSize
-			continue
-		}
-		fileInfo, err := entry.Info()
-		if err != nil {
-			return 0, fmt.Errorf("cant get the file info: %w", err)
-		}
-		totalSize += fileInfo.Size()
+	return total, nil
+}
+
+func walkRegularFiles(dir string, visit func(path string, size int64) error) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
 	}
 
-	return totalSize, nil
+	for _, entry := range entries {
+		path := filepath.Join(dir, entry.Name())
+		if entry.IsDir() {
+			if err := walkRegularFiles(path, visit); err != nil {
+				return err
+			}
+			continue
+		}
+		if !entry.Type().IsRegular() {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return fmt.Errorf("read file info for %s: %w", path, err)
+		}
+		if err := visit(path, info.Size()); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

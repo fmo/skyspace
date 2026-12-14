@@ -2,41 +2,12 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"log"
 	"os"
 	"path/filepath"
-	"runtime"
 
 	tea "charm.land/bubbletea/v2"
 )
-
-func snapshotDir() (string, error) {
-	var base string
-
-	switch runtime.GOOS {
-	case "darwin":
-		dir, err := os.UserConfigDir()
-		if err != nil {
-			return "", err
-		}
-		base = dir
-	case "linux":
-		base = os.Getenv("XDG_DATA_HOME")
-		if !filepath.IsAbs(base) {
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return "", err
-			}
-
-			base = filepath.Join(home, ".local", "share")
-		}
-	default:
-		return "", fmt.Errorf("unsupported OS: %s", runtime.GOOS)
-	}
-
-	return filepath.Join(base, "skyspace", "snapshots"), nil
-}
 
 func main() {
 	flag.Parse()
@@ -45,7 +16,7 @@ func main() {
 		log.Fatalf("scanRoot has to be given")
 	}
 
-	snapshotDir, err := snapshotDir()
+	snapshotDir, err := defaultSnapshotDir()
 	if err != nil {
 		log.Fatalf("cant get the snapshot dir: %v", err)
 	}

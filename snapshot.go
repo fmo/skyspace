@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -202,4 +203,31 @@ func getSnapshotJSON(snapshotPath string) (*snapshot, error) {
 	}
 
 	return &snapshot, nil
+}
+
+func defaultSnapshotDir() (string, error) {
+	var base string
+
+	switch runtime.GOOS {
+	case "darwin":
+		dir, err := os.UserConfigDir()
+		if err != nil {
+			return "", err
+		}
+		base = dir
+	case "linux":
+		base = os.Getenv("XDG_DATA_HOME")
+		if !filepath.IsAbs(base) {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return "", err
+			}
+
+			base = filepath.Join(home, ".local", "share")
+		}
+	default:
+		return "", fmt.Errorf("unsupported OS: %s", runtime.GOOS)
+	}
+
+	return filepath.Join(base, "skyspace", "snapshots"), nil
 }
